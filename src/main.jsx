@@ -1,44 +1,882 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Heart, X, Search, SlidersHorizontal, MapPin, Bookmark, Compass, Crown, UserRound, ChevronRight, Star, Sparkles, RotateCcw, Plus, Map, Utensils, Menu, ArrowUpRight } from 'lucide-react';
+import {
+Heart, X, Search, SlidersHorizontal, MapPin, Bookmark,
+Compass, Crown, UserRound, ChevronRight, Sparkles,
+RotateCcw, Map, Navigation, RefreshCw, ArrowUpRight, Clock,
+ShieldCheck, ArrowLeft, FileText
+} from 'lucide-react';
+import {
+MapContainer, TileLayer, CircleMarker, Popup, useMap
+} from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import { findNearbyRestaurants } from './lib/supabase';
 import './style.css';
 
-const restaurants = [
-  {id:'r1',name:'Sora Sushi',cuisine:'Japanese',price:2,rating:4.8,area:'Sukhumvit, Bangkok',description:'Fresh sushi, crisp tempura and a calm contemporary dining room.',tags:['Sushi','Date night','Fresh'],image:'https://images.unsplash.com/photo-1579871494447-9811cf80d66e?w=1200',lat:13.7367,lon:100.5601},
-  {id:'r2',name:'Trattoria Luna',cuisine:'Italian',price:3,rating:4.7,area:'Thong Lo, Bangkok',description:'Handmade pasta, wood-fired flavours and an intimate atmosphere.',tags:['Pasta','Cozy','Date night'],image:'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200',lat:13.7300,lon:100.5820},
-  {id:'r3',name:'Bangkok Smokehouse',cuisine:'BBQ',price:2,rating:4.6,area:'Ekkamai, Bangkok',description:'Slow-cooked comfort food with bold sauces and generous sides.',tags:['BBQ','Casual','Groups'],image:'https://images.unsplash.com/photo-1544025162-d76694265947?w=1200',lat:13.7240,lon:100.5850},
-  {id:'r4',name:'Mali Thai Kitchen',cuisine:'Thai',price:1,rating:4.9,area:'Ari, Bangkok',description:'A modern take on Thai favourites with bright herbs and local ingredients.',tags:['Thai','Local favourite','Spicy'],image:'https://images.unsplash.com/photo-1559314809-0d155014e29e?w=1200',lat:13.7790,lon:100.5440},
-  {id:'r5',name:'Little Seoul',cuisine:'Korean',price:2,rating:4.5,area:'Phrom Phong, Bangkok',description:'Korean comfort classics, sizzling plates and shareable dishes.',tags:['Korean','Groups','Comfort food'],image:'https://images.unsplash.com/photo-1498654896293-37aacos7a5?w=1200',lat:13.7300,lon:100.5690},
-  {id:'r6',name:'Green Table',cuisine:'Healthy',price:2,rating:4.6,area:'Silom, Bangkok',description:'Seasonal bowls, fresh juices and satisfying plant-forward plates.',tags:['Healthy','Vegetarian','Lunch'],image:'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=1200',lat:13.7280,lon:100.5340},
-  {id:'r7',name:'The Brunch Club',cuisine:'Cafe',price:2,rating:4.4,area:'Ari, Bangkok',description:'All-day brunch, excellent coffee and relaxed weekend energy.',tags:['Brunch','Coffee','Cafe'],image:'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=1200',lat:13.7800,lon:100.5450},
-  {id:'r8',name:'Nori & Rice',cuisine:'Japanese',price:1,rating:4.5,area:'On Nut, Bangkok',description:'Affordable Japanese rice bowls, ramen and quick favourites.',tags:['Ramen','Affordable','Quick bite'],image:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=1200',lat:13.7050,lon:100.6010}
+const cuisines = [
+'All','Thai','Japanese','Chinese','Korean','Indian','Italian','French',
+'Vietnamese','Mexican','American','British','Spanish','Greek','Turkish',
+'Middle Eastern','Mediterranean','Indonesian','Malaysian','Filipino',
+'Singaporean','Seafood','BBQ','Pizza','Burgers','Cafe','Bakery',
+'Vegetarian','Vegan','Healthy','Other'
 ];
-const cuisines=['All','Thai','Japanese','Italian','Korean','BBQ','Healthy','Cafe'];
-const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-function App(){
- const [tab,setTab]=useState('Discover'),[index,setIndex]=useState(0),[saved,setSaved]=useState(()=>read('ff-saved',[])),[liked,setLiked]=useState(()=>read('ff-liked',[])),[query,setQuery]=useState(''),[cuisine,setCuisine]=useState('All'),[maxPrice,setMaxPrice]=useState(3),[minRating,setMinRating]=useState(0),[filters,setFilters]=useState(false),[selected,setSelected]=useState(null),[location,setLocation]=useState('Location not set'),[locationBusy,setLocationBusy]=useState(false),[toast,setToast]=useState(''),[email,setEmail]=useState(''),[trialStarted,setTrialStarted]=useState(()=>read('ff-trial',false));
- useEffect(()=>{localStorage.setItem('ff-saved',JSON.stringify(saved))},[saved]); useEffect(()=>{localStorage.setItem('ff-liked',JSON.stringify(liked))},[liked]);
- const filtered=useMemo(()=>restaurants.filter(r=>(cuisine==='All'||r.cuisine===cuisine)&&r.price<=maxPrice&&r.rating>=minRating&&(!query||[r.name,r.cuisine,r.area,...r.tags].join(' ').toLowerCase().includes(query.toLowerCase()))),[query,cuisine,maxPrice,minRating]);
- useEffect(()=>setIndex(0),[query,cuisine,maxPrice,minRating]); const current=filtered[index]; const savedRows=restaurants.filter(r=>saved.includes(r.id));
- const notify=(m)=>{setToast(m);setTimeout(()=>setToast(''),2400)};
- const locate=()=>{if(!navigator.geolocation){notify('Location is not supported by this browser.');return}setLocationBusy(true);navigator.geolocation.getCurrentPosition(p=>{setLocation(`${p.coords.latitude.toFixed(3)}, ${p.coords.longitude.toFixed(3)}`);setLocationBusy(false)},()=>{setLocation('Location permission not granted');setLocationBusy(false)},{enableHighAccuracy:false,timeout:8000})};
- const toggleSave=id=>setSaved(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
- const swipe=dir=>{if(!current)return;if(dir>0){setLiked(v=>v.includes(current.id)?v:[...v,current.id]);setSaved(v=>v.includes(current.id)?v:[...v,current.id]);notify('Added to your favourites')}setIndex(i=>i+1)};
- const reset=()=>setIndex(0);
- const header=(title,sub)=><header className="top"><div><div className="brand">FOODIE<span>FIND</span></div><h1>{title}</h1><p>{sub}</p></div><button className="loc" onClick={locate}><MapPin size={15}/><span>{locationBusy?'Locating…':location==='Location not set'?'Set location':location}</span></button></header>;
- const card=r=><article className="restaurant-row" key={r.id} onClick={()=>setSelected(r)}><img src={r.image} alt=""/><div className="row-info"><b>{r.name}</b><small>{r.cuisine} · {r.area}</small><div className="row-meta"><span>★ {r.rating.toFixed(1)}</span><span>{'฿'.repeat(r.price)}</span></div></div><button className="save-mini" onClick={e=>{e.stopPropagation();toggleSave(r.id)}}><Heart size={19} fill={saved.includes(r.id)?'currentColor':'none'}/></button></article>;
- return <div className="app-shell"><nav className="desktop-nav"><a className="brand" onClick={()=>setTab('Discover')}>FOODIE<span>FIND</span></a><div className="nav-links">{[['Discover',Compass],['Explore',Map],['Saved',Bookmark],['FoodieFind+',Crown]].map(([n,I])=><button className={tab===n?'active':''} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>)}</div><button className="profile-nav" onClick={()=>setTab('Profile')}><UserRound size={17}/> Profile</button></nav>
- <main className="main">{tab==='Discover'&&<>{header('Discover','Find somewhere worth going.')}<div className="searchline"><div className="searchbox"><Search size={18}/><input placeholder="Search food, places, cuisine…" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button onClick={()=>setQuery('')}>×</button>}</div><button className="filter-button" onClick={()=>setFilters(!filters)}><SlidersHorizontal size={19}/></button></div><div className="chips">{cuisines.map(c=><button key={c} className={cuisine===c?'chip selected':'chip'} onClick={()=>setCuisine(c)}>{c}</button>)}</div>{filters&&<div className="filter-panel"><label>Maximum price <select value={maxPrice} onChange={e=>setMaxPrice(+e.target.value)}><option value="1">฿</option><option value="2">฿฿</option><option value="3">฿฿฿</option></select></label><label>Minimum rating <select value={minRating} onChange={e=>setMinRating(+e.target.value)}><option value="0">Any</option><option value="4">4.0+</option><option value="4.5">4.5+</option><option value="4.7">4.7+</option></select></label><button className="text-button" onClick={()=>{setMaxPrice(3);setMinRating(0);setCuisine('All')}}>Reset filters</button></div>}<div className="section-line"><h2>Your next favourite</h2><span>{filtered.length?Math.min(index+1,filtered.length):0} / {filtered.length}</span></div>{current?<div className="swipe-wrap"><div className="swipe-card"><img src={current.image} alt={current.name}/><div className="shade"/><div className="pick">✦ PICK FOR YOU</div><button className="heart-top" onClick={()=>toggleSave(current.id)}><Heart fill={saved.includes(current.id)?'currentColor':'none'}/></button><div className="card-content"><div className="card-stats"><span>★ {current.rating.toFixed(1)}</span><span>{current.cuisine}</span><span>{'฿'.repeat(current.price)}</span></div><h2>{current.name}</h2><p><MapPin size={14}/> {current.area}</p><p className="description">{current.description}</p><div className="tags">{current.tags.map(t=><span key={t}>{t}</span>)}</div><button className="details-link" onClick={()=>setSelected(current)}>View restaurant details <ChevronRight size={16}/></button></div></div><div className="swipe-actions"><button className="pass" onClick={()=>swipe(-1)}><X/></button><button className="undo" onClick={reset}><RotateCcw size={18}/></button><button className="like" onClick={()=>swipe(1)}><Heart fill="currentColor"/></button></div><p className="hint">SWIPE OR TAP TO DISCOVER</p></div>:<div className="empty"><Sparkles size={34}/><h2>You've seen them all</h2><p>Try another cuisine or reset your discovery deck.</p><button className="primary" onClick={reset}>Start again</button></div>}</>}
- {tab==='Explore'&&<>{header('Explore','Browse the restaurants in your discovery list.')}<div className="map-placeholder"><Map size={38}/><b>Explore restaurants</b><p>Map integration will be connected when we add a live location provider.</p><button className="primary" onClick={locate}>Use my location</button></div><h2 className="list-title">Restaurants to explore</h2>{filtered.map(card)}</>}
- {tab==='Saved'&&<>{header('Saved','Your shortlist of places to try.')}<div className="list-wrap">{savedRows.length?savedRows.map(card):<div className="empty"><Bookmark size={34}/><h2>No saved restaurants yet</h2><p>Like a restaurant while discovering to add it here.</p><button className="primary" onClick={()=>setTab('Discover')}>Discover restaurants</button></div>}</div></>}
- {tab==='FoodieFind+'&&<>{header('FoodieFind+','A more personal way to discover.')}<section className="plus-card"><div className="plus-kicker"><Crown size={17}/> FOODIEFIND PLUS</div><h2>Find places<br/>you'll love.</h2><p>Advanced discovery built around your taste.</p><div className="price-line"><strong>$3.99</strong><span>/ month</span></div><p className="annual">or $29.99 per year</p><div className="benefits">{['Advanced cuisine, price and atmosphere filters','Personalised recommendations based on your taste','Unlimited curated restaurant collections','Group discovery and shared shortlists','Ad-free discovery experience'].map(x=><div key={x}><span>✓</span>{x}</div>)}</div><button className="primary full" onClick={()=>notify('Subscriptions are a preview. Online billing will be connected before launch.')}>{trialStarted?'Trial preview activated':'Start 7-day free trial'}</button><small className="disclaimer">Subscription preview only. No payment is taken. Trial terms and billing will be activated after payment integration.</small></section></>}
- {tab==='Profile'&&<>{header('Your profile','Your FoodieFind activity.')}<div className="profile-card"><div className="avatar"><UserRound/></div><h2>Food explorer</h2><p>Build your taste profile as you discover.</p><div className="stats"><div><b>{liked.length}</b><small>LIKED</small></div><div><b>{saved.length}</b><small>SAVED</small></div><div><b>{restaurants.length}</b><small>DEMO PLACES</small></div></div></div><div className="note-box">Your activity is currently saved on this device only. Create an account after the backend is connected to sync across devices.</div></>}
- </main><nav className="mobile-nav">{[['Discover',Compass],['Explore',Map],['Saved',Bookmark],['FoodieFind+',Crown],['Profile',UserRound]].map(([n,I])=><button className={tab===n?'active':''} key={n} onClick={()=>setTab(n)}><I size={19}/><span>{n==='FoodieFind+'?'Plus':n}</span></button>)}</nav>
- {selected&&<div className="overlay" onClick={()=>setSelected(null)}><div className="detail-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)}>×</button><img src={selected.image} alt=""/><div className="detail-body"><div className="card-stats"><span>★ {selected.rating.toFixed(1)}</span><span>{selected.cuisine}</span><span>{'฿'.repeat(selected.price)}</span></div><h2>{selected.name}</h2><p>{selected.area}</p><p>{selected.description}</p><div className="tags">{selected.tags.map(t=><span key={t}>{t}</span>)}</div><div className="sample-warning">Sample listing — details, ratings, opening hours and availability are not verified.</div><button className="primary full" onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove from saved':'Save restaurant'}</button></div></div></div>}
- {toast&&<div className="toast">{toast}</div>}
- <footer>© {new Date().getFullYear()} FoodieFind · Discover your next favourite. <span>Demo restaurant data</span></footer>
- </div>
+
+const fallbackImages = [
+'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200',
+'https://images.unsplash.com/photo-1544025162-d76694265947?w=1200',
+'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=1200',
+'https://images.unsplash.com/photo-1579871494447-9811cf80d66e?w=1200'
+];
+
+const demoRestaurants = [
+{id:'r1',name:'Sora Sushi',cuisine:'Japanese',price:2,rating:4.8,area:'Sukhumvit, Bangkok',description:'Fresh sushi, crisp tempura and a calm contemporary dining room.',tags:['Sushi','Date night','Fresh'],image:fallbackImages[3],lat:13.7367,lon:100.5601},
+{id:'r2',name:'Trattoria Luna',cuisine:'Italian',price:3,rating:4.7,area:'Thong Lo, Bangkok',description:'Handmade pasta, wood-fired flavours and an intimate atmosphere.',tags:['Pasta','Cozy','Date night'],image:fallbackImages[0],lat:13.7300,lon:100.5820},
+{id:'r3',name:'Bangkok Smokehouse',cuisine:'BBQ',price:2,rating:4.6,area:'Ekkamai, Bangkok',description:'Slow-cooked comfort food with bold sauces and generous sides.',tags:['BBQ','Casual','Groups'],image:fallbackImages[1],lat:13.7240,lon:100.5850},
+{id:'r4',name:'Mali Thai Kitchen',cuisine:'Thai',price:1,rating:4.9,area:'Ari, Bangkok',description:'A modern take on Thai favourites with bright herbs and local ingredients.',tags:['Thai','Local favourite','Spicy'],image:fallbackImages[0],lat:13.7790,lon:100.5440},
+{id:'r5',name:'Little Seoul',cuisine:'Korean',price:2,rating:4.5,area:'Phrom Phong, Bangkok',description:'Korean comfort classics, sizzling plates and shareable dishes.',tags:['Korean','Groups','Comfort food'],image:fallbackImages[1],lat:13.7300,lon:100.5690},
+{id:'r6',name:'Green Table',cuisine:'Healthy',price:2,rating:4.6,area:'Silom, Bangkok',description:'Seasonal bowls, fresh juices and satisfying plant-forward plates.',tags:['Healthy','Vegetarian','Lunch'],image:fallbackImages[2],lat:13.7280,lon:100.5340},
+{id:'r7',name:'The Brunch Club',cuisine:'Cafe',price:2,rating:4.4,area:'Ari, Bangkok',description:'All-day brunch, excellent coffee and relaxed weekend energy.',tags:['Brunch','Coffee','Cafe'],image:fallbackImages[2],lat:13.7800,lon:100.5450},
+{id:'r8',name:'Nori & Rice',cuisine:'Japanese',price:1,rating:4.5,area:'On Nut, Bangkok',description:'Affordable Japanese rice bowls, ramen and quick favourites.',tags:['Ramen','Affordable','Quick bite'],image:fallbackImages[3],lat:13.7050,lon:100.6010}
+];
+
+const read = (key,fallback) => {
+try {
+return JSON.parse(localStorage.getItem(key)) ?? fallback;
+} catch {
+return fallback;
+}
+};
+
+function getDistance(lat1,lon1,lat2,lon2) {
+const R=6371;
+const dLat=(lat2-lat1)*Math.PI/180;
+const dLon=(lon2-lon1)*Math.PI/180;
+const a=Math.sin(dLat/2)**2+
+Math.cos(lat1*Math.PI/180)*
+Math.cos(lat2*Math.PI/180)*
+Math.sin(dLon/2)**2;
+return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function detectCuisine(type='',name='') {
+const text=`${type} ${name}`.toLowerCase();
+
+const keywords={
+Japanese:['japanese','sushi','ramen','izakaya','sashimi'],
+Chinese:['chinese','dim sum','dumpling','sichuan','cantonese'],
+Korean:['korean','kimchi'],
+Thai:['thai','pad thai','tom yum'],
+Indian:['indian','curry','tandoori','biryani'],
+Italian:['italian','pizza','pasta','trattoria'],
+French:['french','brasserie'],
+Vietnamese:['vietnamese','pho','banh mi'],
+Mexican:['mexican','taco','burrito'],
+American:['american','burger','steakhouse'],
+British:['british','fish and chips'],
+Spanish:['spanish','tapas'],
+Greek:['greek','gyro'],
+Turkish:['turkish','kebab'],
+Indonesian:['indonesian','nasi goreng'],
+Malaysian:['malaysian','nasi lemak'],
+Filipino:['filipino'],
+Singaporean:['singaporean'],
+Seafood:['seafood','fish restaurant'],
+BBQ:['bbq','barbecue','barbeque'],
+Pizza:['pizza'],
+Burgers:['burger'],
+Cafe:['cafe','coffee shop'],
+Bakery:['bakery','patisserie'],
+Vegetarian:['vegetarian'],
+Vegan:['vegan'],
+Healthy:['healthy','salad']
+};
+
+for(const [cuisine,terms] of Object.entries(keywords)) {
+if(terms.some(term=>text.includes(term))) return cuisine;
+}
+return 'Other';
+}
+
+function convertOsmRestaurant(r,index,userLat,userLon) {
+const lat=r.lat??r.latitude;
+const lon=r.lon??r.longitude;
+const rawCuisine=String(r.cuisine||'');
+const category=String(r.category||'restaurant').replaceAll('_',' ');
+const detectedCuisine=detectCuisine(rawCuisine,r.name||'');
+
+return {
+id:r.id,
+name:r.name,
+cuisine:detectedCuisine==='Other'&&!rawCuisine?category:detectedCuisine,
+category,
+price:null,
+rating:typeof r.rating==='number'&&r.rating>0?r.rating:null,
+reviewCount:typeof r.reviewCount==='number'&&r.reviewCount>0?r.reviewCount:null,
+area:r.address||'Address unavailable',
+description:'Discover this nearby place with FoodieFind. Restaurant details come from OpenStreetMap and may be incomplete.',
+tags:['Nearby','OpenStreetMap'],
+image:fallbackImages[index%fallbackImages.length],
+lat,
+lon,
+distance:typeof lat==='number'&&typeof lon==='number'
+?getDistance(userLat,userLon,lat,lon):null,
+mapsUrl:r.mapsUrl||'',
+openingHoursText:r.openingHoursText||null,
+regularOpeningHours:null,
+currentOpeningHours:null,
+isOSM:true
+};
+}
+
+function getHoursInfo(restaurant) {
+if(restaurant?.isOSM) {
+return {
+openNow:null,
+descriptions:restaurant.openingHoursText?[restaurant.openingHoursText]:[]
+};
+}
+
+const current=restaurant?.currentOpeningHours;
+const regular=restaurant?.regularOpeningHours;
+const openNow=typeof current?.openNow==='boolean'?current.openNow:null;
+const descriptions=current?.weekdayDescriptions?.length
+?current.weekdayDescriptions
+:regular?.weekdayDescriptions||[];
+
+return {openNow,descriptions};
+}
+
+function priceLabel(price) {
+return typeof price==='number'&&price>0?'฿'.repeat(price):'Price unavailable';
+}
+
+function ratingLabel(rating) {
+return typeof rating==='number'&&rating>0?`★ ${rating.toFixed(1)}`:'Rating unavailable';
+}
+
+function OSMAttribution() {
+return (
+<p style={{fontSize:'12px',color:'#aaa',margin:'12px 0',lineHeight:1.6}}>
+Map data ©{' '}
+<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
+style={{color:'#aaa',textDecoration:'underline'}}>
+OpenStreetMap contributors
+</a>
+{' '}· Available under the{' '}
+<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer"
+style={{color:'#aaa',textDecoration:'underline'}}>
+Open Database Licence (ODbL)
+</a>.
+</p>
+);
+}
+
+function RecenterMap({center}) {
+const map=useMap();
+useEffect(()=>{
+if(center) map.setView(center,14);
+},[center,map]);
+return null;
+}
+
+function RestaurantMap({restaurants,userCoords,onSelect}) {
+if(!userCoords) {
+return (
+<div className="map-placeholder">
+<Map size={38}/>
+<b>Find restaurants on the map</b>
+<p>Allow location access to display nearby restaurants.</p>
+</div>
+);
+}
+
+const center=[userCoords.latitude,userCoords.longitude];
+
+return (
+<div className="restaurant-map">
+<MapContainer center={center} zoom={14} scrollWheelZoom
+style={{height:'430px',width:'100%',borderRadius:'16px'}}>
+<RecenterMap center={center}/>
+<TileLayer
+attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+/>
+<CircleMarker center={center} radius={10}
+pathOptions={{color:'#fff',fillColor:'#2684ff',fillOpacity:1,weight:3}}>
+<Popup>You are here</Popup>
+</CircleMarker>
+{restaurants.map(restaurant=>{
+if(typeof restaurant.lat!=='number'||typeof restaurant.lon!=='number') return null;
+return (
+<CircleMarker key={restaurant.id}
+center={[restaurant.lat,restaurant.lon]} radius={8}
+pathOptions={{color:'#fff',fillColor:'#e85d75',fillOpacity:.95,weight:2}}>
+<Popup>
+<div style={{minWidth:'150px'}}>
+<strong>{restaurant.name}</strong>
+<p>{restaurant.cuisine}</p>
+<p>{ratingLabel(restaurant.rating)}</p>
+<button onClick={()=>onSelect(restaurant)}>View details</button>
+</div>
+</Popup>
+</CircleMarker>
+);
+})}
+</MapContainer>
+</div>
+);
+}
+
+function LegalSection({title,children}) {
+return (
+<section className="note-box">
+<h2>{title}</h2>
+{children}
+</section>
+);
+}
+
+function App() {
+const [tab,setTab]=useState('Discover');
+const [index,setIndex]=useState(0);
+const [saved,setSaved]=useState(()=>read('ff-saved',[]));
+const [liked,setLiked]=useState(()=>read('ff-liked',[]));
+const [savedCache,setSavedCache]=useState(()=>read('ff-saved-restaurants',[]));
+const [query,setQuery]=useState('');
+const [cuisine,setCuisine]=useState('All');
+const [maxPrice,setMaxPrice]=useState(3);
+const [minRating,setMinRating]=useState(0);
+const [filters,setFilters]=useState(false);
+const [selected,setSelected]=useState(null);
+const [location,setLocation]=useState('Location not set');
+const [locationBusy,setLocationBusy]=useState(false);
+const [toast,setToast]=useState('');
+const [radius,setRadius]=useState(15000);
+const [liveRestaurants,setLiveRestaurants]=useState([]);
+const [hasSearched,setHasSearched]=useState(false);
+const [searchError,setSearchError]=useState('');
+const [userCoords,setUserCoords]=useState(null);
+const [trialStarted]=useState(()=>read('ff-trial',false));
+
+const pointerStart=useRef(null);
+
+const restaurants=hasSearched?liveRestaurants:demoRestaurants;
+
+useEffect(()=>localStorage.setItem('ff-saved',JSON.stringify(saved)),[saved]);
+useEffect(()=>localStorage.setItem('ff-liked',JSON.stringify(liked)),[liked]);
+useEffect(()=>localStorage.setItem('ff-saved-restaurants',JSON.stringify(savedCache)),[savedCache]);
+
+const filtered=useMemo(()=>restaurants.filter(r=>{
+const cuisineMatch=cuisine==='All'||r.cuisine===cuisine;
+const priceMatch=r.price==null||r.price<=maxPrice;
+const ratingMatch=r.rating==null||r.rating>=minRating;
+const searchMatch=!query||[r.name,r.cuisine,r.area,...(r.tags||[])]
+.join(' ').toLowerCase().includes(query.toLowerCase());
+return cuisineMatch&&priceMatch&&ratingMatch&&searchMatch;
+}),[restaurants,query,cuisine,maxPrice,minRating]);
+
+useEffect(()=>setIndex(0),[query,cuisine,maxPrice,minRating,hasSearched]);
+
+const current=filtered[index];
+
+const savedRows=[...savedCache,...demoRestaurants].filter(
+(r,i,arr)=>saved.includes(r.id)&&arr.findIndex(x=>x.id===r.id)===i
+);
+
+const notify=message=>{
+setToast(message);
+window.clearTimeout(notify.timer);
+notify.timer=window.setTimeout(()=>setToast(''),3000);
+};
+
+const searchNearby=async(lat,lon,searchRadius=radius)=>{
+setLocationBusy(true);
+setSearchError('');
+try {
+const results=await findNearbyRestaurants(lat,lon,searchRadius);
+const converted=results.map((r,i)=>convertOsmRestaurant(r,i,lat,lon));
+setLiveRestaurants(converted);
+setHasSearched(true);
+setUserCoords({latitude:lat,longitude:lon});
+setLocation(`${lat.toFixed(3)}, ${lon.toFixed(3)}`);
+setIndex(0);
+notify(converted.length
+?`Found ${converted.length} nearby restaurants!`
+:'No restaurants found. Try a larger radius.');
+} catch(error) {
+console.error(error);
+setSearchError(error.message||'Unable to load restaurants.');
+notify('Restaurant search failed. Please try again.');
+} finally {
+setLocationBusy(false);
+}
+};
+
+const locate=()=>{
+if(!navigator.geolocation) {
+notify('Location is not supported by this browser.');
+return;
+}
+setLocationBusy(true);
+navigator.geolocation.getCurrentPosition(
+position=>searchNearby(
+position.coords.latitude,
+position.coords.longitude,
+radius
+),
+error=>{
+console.error(error);
+setLocation('Location permission not granted');
+setLocationBusy(false);
+notify('Please allow location access in your browser.');
+},
+{enableHighAccuracy:true,timeout:15000,maximumAge:60000}
+);
+};
+
+const changeRadius=value=>{
+const newRadius=Number(value);
+setRadius(newRadius);
+if(userCoords) searchNearby(userCoords.latitude,userCoords.longitude,newRadius);
+};
+
+const toggleSave=restaurant=>{
+if(!restaurant) return;
+setSaved(previous=>previous.includes(restaurant.id)
+?previous.filter(id=>id!==restaurant.id)
+:[...previous,restaurant.id]);
+setSavedCache(previous=>[
+restaurant,
+...previous.filter(r=>r.id!==restaurant.id)
+]);
+};
+
+const swipe=direction=>{
+if(!current) return;
+if(direction>0) {
+setLiked(previous=>previous.includes(current.id)?previous:[...previous,current.id]);
+setSaved(previous=>previous.includes(current.id)?previous:[...previous,current.id]);
+setSavedCache(previous=>[current,...previous.filter(r=>r.id!==current.id)]);
+notify('Added to your favourites');
+} else {
+notify('Skipped');
+}
+setIndex(i=>i+1);
+};
+
+const handlePointerDown=event=>{
+if(event.pointerType==='mouse'&&event.button!==0) return;
+pointerStart.current={x:event.clientX,y:event.clientY};
+};
+
+const handlePointerUp=event=>{
+if(!pointerStart.current) return;
+const dx=event.clientX-pointerStart.current.x;
+const dy=event.clientY-pointerStart.current.y;
+pointerStart.current=null;
+if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.2) swipe(dx>0?1:-1);
+};
+
+const reset=()=>setIndex(0);
+
+const header=(title,sub)=>(
+<header className="top">
+<div>
+<div className="brand">FOODIE<span>FIND</span></div>
+<h1>{title}</h1>
+<p>{sub}</p>
+</div>
+<button className="loc" onClick={locate}>
+<MapPin size={15}/>
+<span>{locationBusy?'Searching…':location==='Location not set'?'Find nearby':location}</span>
+</button>
+</header>
+);
+
+const card=restaurant=>(
+<article className="restaurant-row" key={restaurant.id}
+onClick={()=>setSelected(restaurant)}>
+<img src={restaurant.image} alt={restaurant.name}/>
+<div className="row-info">
+<b>{restaurant.name}</b>
+<small>{restaurant.cuisine} · {restaurant.area}</small>
+<div className="row-meta">
+{restaurant.rating!=null&&<span>★ {restaurant.rating.toFixed(1)}</span>}
+<span>{priceLabel(restaurant.price)}</span>
+{restaurant.distance!=null&&<span>{restaurant.distance.toFixed(1)} km</span>}
+</div>
+{restaurant.isOSM&&<small>
+{restaurant.openingHoursText?'Hours listed in OpenStreetMap':'Opening hours unavailable'}
+</small>}
+</div>
+<button className="save-mini" onClick={e=>{
+e.stopPropagation();
+toggleSave(restaurant);
+}}>
+<Heart size={19} fill={saved.includes(restaurant.id)?'currentColor':'none'}/>
+</button>
+</article>
+);
+
+const openHours=restaurant=>{
+if(!restaurant.isOSM) return <p>Opening hours unavailable.</p>;
+const hours=getHoursInfo(restaurant);
+return (
+<>
+<p>Current status unavailable from OpenStreetMap.</p>
+{hours.descriptions.length>0
+?<ul>{hours.descriptions.map((day,i)=><li key={i}>{day}</li>)}</ul>
+:<p>Opening hours are not listed in OpenStreetMap for this place.</p>}
+</>
+);
+};
+
+const legalHeader=(title,subtitle)=>(
+<header className="top">
+<div>
+<div className="brand">FOODIE<span>FIND</span></div>
+<h1>{title}</h1>
+<p>{subtitle}</p>
+</div>
+<button className="loc" onClick={()=>setTab('Discover')}>
+<ArrowLeft size={16}/><span>Back</span>
+</button>
+</header>
+);
+
+return (
+<div className="app-shell">
+<nav className="desktop-nav">
+<a className="brand" onClick={()=>setTab('Discover')}>FOODIE<span>FIND</span></a>
+<div className="nav-links">
+{[
+['Discover',Compass],['Explore',Map],['Saved',Bookmark],['FoodieFind+',Crown]
+].map(([name,Icon])=>(
+<button className={tab===name?'active':''} onClick={()=>setTab(name)} key={name}>
+<Icon size={17}/>{name}
+</button>
+))}
+</div>
+<button className="profile-nav" onClick={()=>setTab('Profile')}>
+<UserRound size={17}/> Profile
+</button>
+</nav>
+
+<main className="main">
+
+{tab==='Discover'&&<>
+{header('Discover','Find somewhere worth going.')}
+<div className="searchline">
+<div className="searchbox">
+<Search size={18}/>
+<input placeholder="Search food, places, cuisine…" value={query}
+onChange={e=>setQuery(e.target.value)}/>
+{query&&<button onClick={()=>setQuery('')}>×</button>}
+</div>
+<button className="filter-button" onClick={()=>setFilters(!filters)}>
+<SlidersHorizontal size={19}/>
+</button>
+</div>
+
+<div className="location-tools">
+<div>
+<label>Search radius</label>
+<select value={radius} onChange={e=>changeRadius(e.target.value)}>
+<option value="1000">1 km</option>
+<option value="3000">3 km</option>
+<option value="5000">5 km</option>
+<option value="10000">10 km</option>
+<option value="15000">15 km</option>
+</select>
+</div>
+<button className="primary" onClick={locate} disabled={locationBusy}>
+<Navigation size={15}/>{locationBusy?'Searching…':'Find nearby'}
+</button>
+</div>
+
+<div className="chips">
+{cuisines.map(c=>(
+<button key={c} className={cuisine===c?'chip selected':'chip'}
+onClick={()=>setCuisine(c)}>{c}</button>
+))}
+</div>
+
+{filters&&<div className="filter-panel">
+<label>
+Maximum price
+{hasSearched&&<small>Unavailable for live OSM listings</small>}
+<select disabled={hasSearched} value={maxPrice}
+onChange={e=>setMaxPrice(+e.target.value)}>
+<option value="1">฿</option>
+<option value="2">฿฿</option>
+<option value="3">฿฿฿</option>
+</select>
+</label>
+<label>
+Minimum rating
+{hasSearched&&<small>Ratings are not provided by OSM</small>}
+<select disabled={hasSearched} value={minRating}
+onChange={e=>setMinRating(+e.target.value)}>
+<option value="0">Any</option>
+<option value="4">4.0+</option>
+<option value="4.5">4.5+</option>
+<option value="4.7">4.7+</option>
+</select>
+</label>
+<button className="text-button" onClick={()=>{
+setMaxPrice(3);setMinRating(0);setCuisine('All');
+}}>Reset filters</button>
+</div>}
+
+{searchError&&<div className="note-box">
+{searchError}
+<button className="text-button" onClick={locate}>Try again</button>
+</div>}
+
+<div className="section-line">
+<h2>Your next favourite</h2>
+<span>{filtered.length?Math.min(index+1,filtered.length):0} / {filtered.length}</span>
+</div>
+<p className="data-label">
+{hasSearched?'LIVE RESULTS · OPENSTREETMAP':'DEMO RESTAURANTS · FIND NEARBY TO SEARCH LIVE'}
+</p>
+{hasSearched&&<OSMAttribution/>}
+
+{current?(
+<div className="swipe-wrap">
+<div className="swipe-card" style={{touchAction:'pan-y',cursor:'grab'}}
+onPointerDown={handlePointerDown} onPointerUp={handlePointerUp}
+onPointerCancel={()=>{pointerStart.current=null;}}>
+<img src={current.image} alt={current.name}/>
+<div className="shade"/>
+<div className="pick">✦ {current.isOSM?'NEAR YOU':'PICK FOR YOU'}</div>
+<button className="heart-top" onClick={()=>toggleSave(current)}>
+<Heart fill={saved.includes(current.id)?'currentColor':'none'}/>
+</button>
+<div className="card-content">
+<div className="card-stats">
+{current.rating!=null&&<span>★ {current.rating.toFixed(1)}</span>}
+<span>{current.cuisine}</span>
+<span>{priceLabel(current.price)}</span>
+</div>
+<h2>{current.name}</h2>
+<p><MapPin size={14}/> {current.area}</p>
+{current.distance!=null&&<p><Navigation size={14}/>{current.distance.toFixed(1)} km away</p>}
+{current.reviewCount>0&&<p>{current.reviewCount.toLocaleString()} reviews</p>}
+{current.isOSM&&<p>
+{current.openingHoursText?`Opening hours: ${current.openingHoursText}`:'Opening hours unavailable'}
+</p>}
+<p className="description">{current.description}</p>
+<div className="tags">{current.tags.map(tag=><span key={tag}>{tag}</span>)}</div>
+<button className="details-link" onClick={()=>setSelected(current)}>
+View restaurant details <ChevronRight size={16}/>
+</button>
+</div>
+</div>
+<div className="swipe-actions">
+<button className="pass" onClick={()=>swipe(-1)} aria-label="Skip"><X/></button>
+<button className="undo" onClick={reset} aria-label="Restart"><RotateCcw size={18}/></button>
+<button className="like" onClick={()=>swipe(1)} aria-label="Like"><Heart fill="currentColor"/></button>
+</div>
+<p className="hint">SWIPE RIGHT TO LIKE · LEFT TO SKIP</p>
+</div>
+):(
+<div className="empty">
+<Sparkles size={34}/>
+<h2>{filtered.length===0?'No matching restaurants':"You've seen them all"}</h2>
+<p>Try another cuisine, change your filters or search radius.</p>
+<button className="primary" onClick={reset}>Start again</button>
+<button className="text-button" onClick={locate}><RefreshCw size={14}/> Search again</button>
+</div>
+)}
+</>}
+
+{tab==='Explore'&&<>
+{header('Explore','Discover restaurants around you.')}
+<div className="location-tools">
+<div>
+<label>Search radius</label>
+<select value={radius} onChange={e=>changeRadius(e.target.value)}>
+<option value="1000">1 km</option>
+<option value="3000">3 km</option>
+<option value="5000">5 km</option>
+<option value="10000">10 km</option>
+<option value="15000">15 km</option>
+</select>
+</div>
+<button className="primary" onClick={locate} disabled={locationBusy}>
+<Navigation size={15}/>{locationBusy?'Searching…':'Find nearby'}
+</button>
+</div>
+<RestaurantMap restaurants={restaurants} userCoords={userCoords} onSelect={setSelected}/>
+{hasSearched&&<OSMAttribution/>}
+<h2 className="list-title">Nearby restaurants ({restaurants.length})</h2>
+{restaurants.map(card)}
+</>}
+
+{tab==='Saved'&&<>
+{header('Saved','Your shortlist of places to try.')}
+<div className="list-wrap">
+{savedRows.length?savedRows.map(card):(
+<div className="empty">
+<Bookmark size={34}/>
+<h2>No saved restaurants yet</h2>
+<p>Like a restaurant while discovering to add it here.</p>
+<button className="primary" onClick={()=>setTab('Discover')}>Discover restaurants</button>
+</div>
+)}
+</div>
+</>}
+
+{tab==='FoodieFind+'&&<>
+{header('FoodieFind+','A more personal way to discover.')}
+<section className="plus-card">
+<div className="plus-kicker"><Crown size={17}/> FOODIEFIND PLUS</div>
+<h2>Find places<br/>you'll love.</h2>
+<p>Advanced discovery built around your taste.</p>
+<div className="price-line"><strong>$3.99</strong><span>/ month</span></div>
+<p className="annual">or $29.99 per year</p>
+<div className="benefits">
+{[
+'Advanced cuisine, price and atmosphere filters',
+'Personalised recommendations based on your taste',
+'Unlimited curated restaurant collections',
+'Group discovery and shared shortlists',
+'Ad-free discovery experience'
+].map(x=><div key={x}><span>✓</span>{x}</div>)}
+</div>
+<button className="primary full" onClick={()=>
+notify('Subscriptions are a preview. Online billing will be connected before launch.')
+}>{trialStarted?'Trial preview activated':'Start 7-day free trial'}</button>
+<small className="disclaimer">Subscription preview only. No payment is taken.</small>
+</section>
+</>}
+
+{tab==='Profile'&&<>
+{header('Your profile','Your FoodieFind activity.')}
+<div className="profile-card">
+<div className="avatar"><UserRound/></div>
+<h2>Food explorer</h2>
+<p>Build your taste profile as you discover.</p>
+<div className="stats">
+<div><b>{liked.length}</b><small>LIKED</small></div>
+<div><b>{saved.length}</b><small>SAVED</small></div>
+<div><b>{restaurants.length}</b><small>{hasSearched?'NEARBY':'DEMO PLACES'}</small></div>
+</div>
+</div>
+<div className="note-box">Your activity is currently saved on this device only. Account syncing will be added later.</div>
+</>}
+
+{tab==='Licences'&&<>
+{legalHeader('Open Data & Licences','Transparency about our data sources.')}
+<div style={{maxWidth:'760px',margin:'0 auto',display:'grid',gap:'16px'}}>
+<LegalSection title="OpenStreetMap Data">
+<p>FoodieFind uses OpenStreetMap (OSM) data to help users discover nearby restaurants and places.</p>
+<p>© OpenStreetMap contributors.</p>
+<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">View OpenStreetMap copyright information ↗</a>
+</LegalSection>
+
+<LegalSection title="Open Database Licence (ODbL)">
+<p>OpenStreetMap data is made available under the Open Database Licence (ODbL). Commercial use is permitted, subject to the licence conditions.</p>
+<p>These conditions may include attribution and share-alike obligations when distributing certain databases derived from OSM data.</p>
+<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Read the ODbL licence ↗</a>
+</LegalSection>
+
+<LegalSection title="Map Services">
+<p>Map tiles are provided by OpenStreetMap's public tile service. Use of this service is subject to its usage policy.</p>
+<a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noreferrer">Read the tile usage policy ↗</a>
+<p>Map issues can be reported to OpenStreetMap.</p>
+<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Report a map issue ↗</a>
+</LegalSection>
+
+<LegalSection title="Restaurant Information">
+<p>Restaurant names, locations and other available details may be incomplete, inaccurate or outdated. Opening hours and other information should be verified with the restaurant before visiting.</p>
+</LegalSection>
+
+<LegalSection title="Third-Party Services and Images">
+<p>FoodieFind uses third-party services to retrieve geographic information and display maps. Restaurant images may be illustrative rather than actual photographs of the listed restaurant.</p>
+</LegalSection>
+
+<LegalSection title="FoodieFind Ownership">
+<p>FoodieFind's original branding, software and interface are separate from OpenStreetMap data and are subject to their respective ownership and licensing terms.</p>
+</LegalSection>
+
+<LegalSection title="Contact">
+<p>For questions about data sources or licensing, please contact FoodieFind Support.</p>
+<p>Contact email: trainingnoo@gmail.com</p>
+</LegalSection>
+
+<p style={{fontSize:'12px',opacity:0.65,lineHeight:1.6}}>
+Last updated: 16 December 2026. This page provides general licensing information and does not replace applicable licence notices or database-sharing obligations.
+</p>
+<button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
+</div>
+</>}
+
+{tab==='Privacy'&&<>
+{legalHeader('Privacy Policy','How FoodieFind handles information.')}
+<div style={{maxWidth:'760px',margin:'0 auto',display:'grid',gap:'16px'}}>
+<LegalSection title="1. About FoodieFind">
+<p>FoodieFind is an independently operated restaurant discovery project. This policy explains how information is handled when you use the website.</p>
+<p>Privacy contact: FoodieFind Support — contact email coming soon.</p>
+</LegalSection>
+
+<LegalSection title="2. Information We Handle">
+<p><b>Location:</b> If you grant browser location permission, FoodieFind obtains your device coordinates to search for nearby restaurants.</p>
+<p><b>Search requests:</b> Your search coordinates and selected radius are sent to our Supabase backend to retrieve nearby restaurant information.</p>
+<p><b>Saved restaurants and likes:</b> These are currently stored in your browser's local storage on your device.</p>
+<p><b>Technical information:</b> Our backend and service providers may process IP addresses, request details, timestamps, browser information and diagnostic information.</p>
+<p>FoodieFind currently does not require account registration or collect payment information through this website.</p>
+</LegalSection>
+
+<LegalSection title="3. How We Use Information">
+<ul>
+<li>To search for restaurants near your chosen location.</li>
+<li>To display restaurant locations on the map.</li>
+<li>To remember saved restaurants and likes on your device.</li>
+<li>To cache restaurant search results and reduce repeated requests.</li>
+<li>To manage request limits, maintain service security and troubleshoot errors.</li>
+</ul>
+</LegalSection>
+
+<LegalSection title="4. Location Permission">
+<p>Location access is requested through your browser. You can refuse permission or disable it through your browser or device settings.</p>
+<p>When you request a nearby search, coordinates are sent to FoodieFind's backend and used to query the Overpass service. Avoid using the service if you do not want your search location processed by these services.</p>
+<p>Without location permission, nearby searches may not work as intended. You can still explore the demo listings.</p>
+</LegalSection>
+
+<LegalSection title="5. Third-Party Services">
+<p><b>Supabase:</b> Provides backend infrastructure, database storage, restaurant caching and request management.</p>
+<p><b>OpenStreetMap:</b> Supplies geographic and map data under its applicable licence.</p>
+<p><b>Overpass provider (ovp.dresel.systems):</b> Retrieves OpenStreetMap data for nearby searches.</p>
+<p><b>Unsplash:</b> Provides illustrative images used in the interface.</p>
+<p>These providers operate under their own terms and privacy policies. Their processing may take place outside Thailand.</p>
+</LegalSection>
+
+<LegalSection title="6. Overpass Provider Logs">
+<p>The Overpass provider publishes that it processes IP addresses, request URLs and technical information. It also logs query text, which can include search coordinates, along with query timing and resource information.</p>
+<p>The provider states that these logs are retained for 14 days and then automatically deleted. It states that it processes these logs as an independent controller for service operation, troubleshooting and abuse prevention, rather than under a standard data-processing agreement with FoodieFind.</p>
+<a href="https://ovp.dresel.systems/en/impressum.html" target="_blank" rel="noreferrer">Overpass provider privacy notice ↗</a>
+<p>Do not include personal or confidential information in restaurant searches.</p>
+</LegalSection>
+
+<LegalSection title="7. Data Storage and Retention">
+<p>Saved restaurants and likes are currently stored in browser local storage until you remove them or clear your browser data.</p>
+<p>FoodieFind's restaurant cache is configured with a six-hour expiry period. This is a cache expiry setting, not a statement that all server backups, logs or other records are deleted after six hours.</p>
+<p>Our backend rate-limiting records and service logs may have separate retention periods. These will be described more precisely as our production data practices are finalised.</p>
+<p>Third-party providers apply their own retention policies.</p>
+</LegalSection>
+
+<LegalSection title="8. Cookies and Local Storage">
+<p>FoodieFind currently uses browser local storage to remember saved restaurants and likes. This information is stored on your device. Clearing browser storage may remove it.</p>
+<p>Our hosting platform or third-party services may use technical mechanisms necessary to provide and secure their services.</p>
+</LegalSection>
+
+<LegalSection title="9. Your Privacy Choices and Rights">
+<p>You can deny or revoke browser location permission through your device settings. You can clear saved restaurants and likes by clearing the website's local storage.</p>
+<p>Depending on applicable law, you may have rights to request access to, correction of, deletion of, restriction of or objection to certain personal data, and to lodge a complaint with the relevant authority.</p>
+<p>For privacy requests, contact FoodieFind Support. A working contact address and request-handling process must be established before public launch.</p>
+</LegalSection>
+
+<LegalSection title="10. Children's Privacy">
+<p>FoodieFind is not currently designed to collect personal information through account registration. We will review applicable age-related privacy requirements and appropriate safeguards before public launch.</p>
+</LegalSection>
+
+<LegalSection title="11. International Processing">
+<p>FoodieFind uses third-party infrastructure and services. Information may be processed in countries outside Thailand. Applicable safeguards and transfer requirements will be reviewed before public launch.</p>
+</LegalSection>
+
+<LegalSection title="12. Policy Changes">
+<p>This policy may be updated as FoodieFind develops new features or changes its data practices. The latest version will be published on this page.</p>
+</LegalSection>
+
+<LegalSection title="13. Contact">
+<p>FoodieFind is currently independently operated.</p>
+<p>Privacy contact: FoodieFind Support.</p>
+<p>Contact email: trainingnoo@gmail.com</p>
+</LegalSection>
+
+<p style={{fontSize:'12px',opacity:0.65,lineHeight:1.6}}>
+Last updated: 16 December 2026. This is a draft privacy disclosure based on the current known FoodieFind implementation. It must be checked against the actual hosting, logging, analytics, retention, international transfer and privacy-request arrangements before launch.
+</p>
+<button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
+</div>
+</>}
+</main>
+
+<nav className="mobile-nav">
+{[
+['Discover',Compass],['Explore',Map],['Saved',Bookmark],
+['FoodieFind+',Crown],['Profile',UserRound]
+].map(([name,Icon])=>(
+<button className={tab===name?'active':''} key={name} onClick={()=>setTab(name)}>
+<Icon size={19}/>
+<span>{name==='FoodieFind+'?'Plus':name}</span>
+</button>
+))}
+</nav>
+
+{selected&&(
+<div className="overlay" onClick={()=>setSelected(null)}>
+<div className="detail-modal" onClick={e=>e.stopPropagation()}>
+<button className="modal-close" onClick={()=>setSelected(null)}>×</button>
+<img src={selected.image} alt={selected.name}/>
+<div className="detail-body">
+<div className="card-stats">
+{selected.rating!=null&&<span>★ {selected.rating.toFixed(1)}</span>}
+<span>{selected.cuisine}</span>
+<span>{priceLabel(selected.price)}</span>
+</div>
+<h2>{selected.name}</h2>
+<p><MapPin size={15}/> {selected.area}</p>
+{selected.distance!=null&&<p><Navigation size={15}/>{selected.distance.toFixed(1)} km away</p>}
+{selected.reviewCount>0&&<p>★ {selected.reviewCount.toLocaleString()} reviews</p>}
+<section className="opening-hours">
+<h3><Clock size={17}/> Opening hours</h3>
+{openHours(selected)}
+</section>
+<p>{selected.description}</p>
+<div className="tags">{(selected.tags||[]).map(tag=><span key={tag}>{tag}</span>)}</div>
+<div className="sample-warning">
+{selected.isOSM
+?'Information supplied by OpenStreetMap. Details and opening hours may be incomplete; confirm before visiting.'
+:'Sample listing — details are not verified.'}
+</div>
+{selected.mapsUrl&&(
+<a className="primary full" href={selected.mapsUrl} target="_blank" rel="noreferrer">
+Open in OpenStreetMap <ArrowUpRight size={16}/>
+</a>
+)}
+<button className="primary full" onClick={()=>toggleSave(selected)}>
+{saved.includes(selected.id)?'Remove from saved':'Save restaurant'}
+</button>
+</div>
+</div>
+</div>
+)}
+
+{toast&&<div className="toast">{toast}</div>}
+
+<footer>
+© {new Date().getFullYear()} FoodieFind · Discover your next favourite.
+<span>{hasSearched?'OpenStreetMap results':'Demo restaurant data'}</span>
+<div style={{display:'flex',gap:'12px',justifyContent:'center',flexWrap:'wrap'}}>
+<button className="text-button" onClick={()=>setTab('Licences')}>
+<FileText size={14}/> Open Data & Licences
+</button>
+<button className="text-button" onClick={()=>setTab('Privacy')}>
+<ShieldCheck size={14}/> Privacy Policy
+</button>
+</div>
+</footer>
+</div>
+);
 }
 
 createRoot(document.getElementById('root')).render(<App/>);
-if('serviceWorker' in navigator && import.meta.env.PROD){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
+
+if('serviceWorker' in navigator&&import.meta.env.PROD) {
+window.addEventListener('load',()=>{
+navigator.serviceWorker.register('/sw.js').catch(()=>{});
+});
+}
