@@ -22,11 +22,16 @@ const cuisines = [
 ];
 
 const fallbackImages = [
-'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200',
-'https://images.unsplash.com/photo-1544025162-d76694265947?w=1200',
-'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=1200',
-'https://images.unsplash.com/photo-1579871494447-9811cf80d66e?w=1200'
+'https://images.pexels.com/photos/11236819/pexels-photo-11236819.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/10135116/pexels-photo-10135116.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/14590691/pexels-photo-14590691.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/12804574/pexels-photo-12804574.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/11288967/pexels-photo-11288967.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/8993326/pexels-photo-8993326.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/5865153/pexels-photo-5865153.jpeg?auto=compress&cs=tinysrgb&w=1200',
+'https://images.pexels.com/photos/17894208/pexels-photo-17894208.jpeg?auto=compress&cs=tinysrgb&w=1200'
 ];
+
 
 const demoRestaurants = [
 {id:'r1',name:'Sora Sushi',cuisine:'Japanese',price:2,rating:4.8,area:'Sukhumvit, Bangkok',description:'Fresh sushi, crisp tempura and a calm contemporary dining room.',tags:['Sushi','Date night','Fresh'],image:fallbackImages[3],lat:13.7367,lon:100.5601},
