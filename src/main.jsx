@@ -4,13 +4,13 @@ import {
 Heart, X, Search, SlidersHorizontal, MapPin, Bookmark,
 Compass, Crown, UserRound, ChevronRight, Sparkles,
 RotateCcw, Map, Navigation, RefreshCw, ArrowUpRight, Clock,
-ShieldCheck, ArrowLeft, FileText
+ShieldCheck, ArrowLeft, FileText, LogOut
 } from 'lucide-react';
 import {
 MapContainer, TileLayer, CircleMarker, Popup, useMap
 } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { findNearbyRestaurants } from './lib/supabase';
+import { findNearbyRestaurants, supabase } from './lib/supabase';
 import './style.css';
 
 const cuisines = [
@@ -32,7 +32,6 @@ const fallbackImages = [
 'https://images.pexels.com/photos/17894208/pexels-photo-17894208.jpeg?auto=compress&cs=tinysrgb&w=1200'
 ];
 
-
 const demoRestaurants = [
 {id:'r1',name:'Sora Sushi',cuisine:'Japanese',price:2,rating:4.8,area:'Sukhumvit, Bangkok',description:'Fresh sushi, crisp tempura and a calm contemporary dining room.',tags:['Sushi','Date night','Fresh'],image:fallbackImages[3],lat:13.7367,lon:100.5601},
 {id:'r2',name:'Trattoria Luna',cuisine:'Italian',price:3,rating:4.7,area:'Thong Lo, Bangkok',description:'Handmade pasta, wood-fired flavours and an intimate atmosphere.',tags:['Pasta','Cozy','Date night'],image:fallbackImages[0],lat:13.7300,lon:100.5820},
@@ -44,7 +43,7 @@ const demoRestaurants = [
 {id:'r8',name:'Nori & Rice',cuisine:'Japanese',price:1,rating:4.5,area:'On Nut, Bangkok',description:'Affordable Japanese rice bowls, ramen and quick favourites.',tags:['Ramen','Affordable','Quick bite'],image:fallbackImages[3],lat:13.7050,lon:100.6010}
 ];
 
-const read = (key,fallback) => {
+const read = (key, fallback) => {
 try {
 return JSON.parse(localStorage.getItem(key)) ?? fallback;
 } catch {
@@ -65,7 +64,6 @@ return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 
 function detectCuisine(type='',name='') {
 const text=`${type} ${name}`.toLowerCase();
-
 const keywords={
 Japanese:['japanese','sushi','ramen','izakaya','sashimi'],
 Chinese:['chinese','dim sum','dumpling','sichuan','cantonese'],
@@ -110,7 +108,7 @@ const category=String(r.category||'restaurant').replaceAll('_',' ');
 const detectedCuisine=detectCuisine(rawCuisine,r.name||'');
 
 return {
-id:r.id,
+id:String(r.id),
 name:r.name,
 cuisine:detectedCuisine==='Other'&&!rawCuisine?category:detectedCuisine,
 category,
@@ -163,13 +161,11 @@ function OSMAttribution() {
 return (
 <p style={{fontSize:'12px',color:'#aaa',margin:'12px 0',lineHeight:1.6}}>
 Map data ©{' '}
-<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
-style={{color:'#aaa',textDecoration:'underline'}}>
+<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{color:'#aaa',textDecoration:'underline'}}>
 OpenStreetMap contributors
 </a>
 {' '}· Available under the{' '}
-<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer"
-style={{color:'#aaa',textDecoration:'underline'}}>
+<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer" style={{color:'#aaa',textDecoration:'underline'}}>
 Open Database Licence (ODbL)
 </a>.
 </p>
@@ -199,23 +195,19 @@ const center=[userCoords.latitude,userCoords.longitude];
 
 return (
 <div className="restaurant-map">
-<MapContainer center={center} zoom={14} scrollWheelZoom
-style={{height:'430px',width:'100%',borderRadius:'16px'}}>
+<MapContainer center={center} zoom={14} scrollWheelZoom style={{height:'430px',width:'100%',borderRadius:'16px'}}>
 <RecenterMap center={center}/>
 <TileLayer
 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 />
-<CircleMarker center={center} radius={10}
-pathOptions={{color:'#fff',fillColor:'#2684ff',fillOpacity:1,weight:3}}>
+<CircleMarker center={center} radius={10} pathOptions={{color:'#fff',fillColor:'#2684ff',fillOpacity:1,weight:3}}>
 <Popup>You are here</Popup>
 </CircleMarker>
 {restaurants.map(restaurant=>{
 if(typeof restaurant.lat!=='number'||typeof restaurant.lon!=='number') return null;
 return (
-<CircleMarker key={restaurant.id}
-center={[restaurant.lat,restaurant.lon]} radius={8}
-pathOptions={{color:'#fff',fillColor:'#e85d75',fillOpacity:.95,weight:2}}>
+<CircleMarker key={restaurant.id} center={[restaurant.lat,restaurant.lon]} radius={8} pathOptions={{color:'#fff',fillColor:'#e85d75',fillOpacity:.95,weight:2}}>
 <Popup>
 <div style={{minWidth:'150px'}}>
 <strong>{restaurant.name}</strong>
@@ -241,12 +233,131 @@ return (
 );
 }
 
+/* AUTHENTICATION */
+
+function AuthScreen({recovery=false}) {
+const [mode,setMode]=useState(recovery?'recovery':'login');
+const [email,setEmail]=useState('');
+const [password,setPassword]=useState('');
+const [newPassword,setNewPassword]=useState('');
+const [busy,setBusy]=useState(false);
+const [message,setMessage]=useState('');
+const [error,setError]=useState('');
+
+const submit=async(e)=>{
+e.preventDefault();
+setBusy(true);
+setError('');
+setMessage('');
+
+try {
+if(mode==='recovery') {
+if(newPassword.length<8) throw new Error('Password must be at least 8 characters.');
+const {error}=await supabase.auth.updateUser({password:newPassword});
+if(error) throw error;
+setMessage('Password updated successfully. You can now continue.');
+setNewPassword('');
+return;
+}
+
+if(mode==='reset') {
+const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
+if(error) throw error;
+setMessage('Password reset link sent. Check your email.');
+return;
+}
+
+if(mode==='signup') {
+const {data,error}=await supabase.auth.signUp({
+email,
+password,
+options:{emailRedirectTo:window.location.origin}
+});
+if(error) throw error;
+setMessage(!data.session
+?'Account created! Please check your email to verify your account.'
+:'Account created successfully!');
+return;
+}
+
+const {error}=await supabase.auth.signInWithPassword({email,password});
+if(error) throw error;
+
+} catch(err) {
+setError(err.message||'Something went wrong.');
+} finally {
+setBusy(false);
+}
+};
+
+const title={
+login:'Welcome back',
+signup:'Create your account',
+reset:'Reset your password',
+recovery:'Choose a new password'
+}[mode];
+
+return (
+<div className="app-shell" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:'24px'}}>
+<section className="plus-card" style={{width:'100%',maxWidth:'430px'}}>
+<div className="brand" style={{marginBottom:'28px'}}>FOODIE<span>FIND</span></div>
+<h2>{title}</h2>
+<p>Discover your next favourite restaurant.</p>
+
+<form onSubmit={submit} style={{display:'grid',gap:'14px',marginTop:'24px'}}>
+{mode!=='recovery'&&(
+<input type="email" placeholder="Email address" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/>
+)}
+
+{(mode==='login'||mode==='signup')&&(
+<input type="password" placeholder="Password (at least 8 characters)" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required autoComplete={mode==='signup'?'new-password':'current-password'}/>
+)}
+
+{mode==='recovery'&&(
+<input type="password" placeholder="New password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password"/>
+)}
+
+<button className="primary full" disabled={busy}>
+{busy?'Please wait…':mode==='login'?'Log in':mode==='signup'?'Create account':mode==='reset'?'Send reset link':'Update password'}
+</button>
+</form>
+
+{error&&<p style={{color:'#ff7777'}}>{error}</p>}
+{message&&<p>{message}</p>}
+
+{!recovery&&(
+<div style={{display:'grid',gap:'12px',marginTop:'20px'}}>
+{mode==='login'&&<>
+<button type="button" className="text-button" onClick={()=>{setMode('signup');setError('');setMessage('');}}>Don't have an account? Sign up</button>
+<button type="button" className="text-button" onClick={()=>{setMode('reset');setError('');setMessage('');}}>Forgot password?</button>
+</>}
+{mode==='signup'&&(
+<button type="button" className="text-button" onClick={()=>{setMode('login');setError('');setMessage('');}}>Already have an account? Log in</button>
+)}
+{mode==='reset'&&(
+<button type="button" className="text-button" onClick={()=>{setMode('login');setError('');setMessage('');}}>Back to login</button>
+)}
+</div>
+)}
+</section>
+</div>
+);
+}
+
+/* MAIN APP */
+
 function App() {
+const [session,setSession]=useState(null);
+const [isPlus,setIsPlus]=useState(false);
+const [authLoading,setAuthLoading]=useState(true);
+const [passwordRecovery,setPasswordRecovery]=useState(window.location.hash.includes('type=recovery'));
+
 const [tab,setTab]=useState('Discover');
 const [index,setIndex]=useState(0);
-const [saved,setSaved]=useState(()=>read('ff-saved',[]));
+const [saved,setSaved]=useState([]);
 const [liked,setLiked]=useState(()=>read('ff-liked',[]));
-const [savedCache,setSavedCache]=useState(()=>read('ff-saved-restaurants',[]));
+const [savedCache,setSavedCache]=useState([]);
+const [savedLoading,setSavedLoading]=useState(true);
 const [query,setQuery]=useState('');
 const [cuisine,setCuisine]=useState('All');
 const [maxPrice,setMaxPrice]=useState(3);
@@ -261,15 +372,216 @@ const [liveRestaurants,setLiveRestaurants]=useState([]);
 const [hasSearched,setHasSearched]=useState(false);
 const [searchError,setSearchError]=useState('');
 const [userCoords,setUserCoords]=useState(null);
-const [trialStarted]=useState(()=>read('ff-trial',false));
+const [loggingOut,setLoggingOut]=useState(false);
+const [checkoutBusy,setCheckoutBusy]=useState(false);
 
 const pointerStart=useRef(null);
-
 const restaurants=hasSearched?liveRestaurants:demoRestaurants;
 
-useEffect(()=>localStorage.setItem('ff-saved',JSON.stringify(saved)),[saved]);
-useEffect(()=>localStorage.setItem('ff-liked',JSON.stringify(liked)),[liked]);
-useEffect(()=>localStorage.setItem('ff-saved-restaurants',JSON.stringify(savedCache)),[savedCache]);
+const notify=message=>{
+setToast(message);
+window.clearTimeout(notify.timer);
+notify.timer=window.setTimeout(()=>setToast(''),3500);
+};
+
+// Authentication session
+useEffect(()=>{
+let mounted=true;
+
+async function initializeAuth() {
+const {data,error}=await supabase.auth.getSession();
+if(error) console.error('Session error:',error);
+
+if(mounted) {
+setSession(data?.session??null);
+setAuthLoading(false);
+}
+}
+
+initializeAuth();
+
+const {data:{subscription}}=supabase.auth.onAuthStateChange((event,currentSession)=>{
+if(!mounted) return;
+
+setSession(currentSession);
+
+if(event==='PASSWORD_RECOVERY') setPasswordRecovery(true);
+if(event==='SIGNED_IN') setPasswordRecovery(false);
+
+if(event==='SIGNED_OUT') {
+setPasswordRecovery(false);
+setIsPlus(false);
+setSaved([]);
+setSavedCache([]);
+setSavedLoading(true);
+setLiked(read('ff-liked',[]));
+}
+});
+
+return ()=>{
+mounted=false;
+subscription.unsubscribe();
+};
+},[]);
+
+// Check FoodieFind+ entitlement
+useEffect(()=>{
+let active=true;
+
+async function loadSubscription() {
+if(!session?.user) {
+setIsPlus(false);
+return;
+}
+
+const {data,error}=await supabase.rpc('get_my_is_plus');
+if(!active) return;
+
+if(error) {
+console.error('Subscription check failed:',error);
+setIsPlus(false);
+return;
+}
+
+setIsPlus(data===true);
+}
+
+loadSubscription();
+return ()=>{active=false;};
+},[session?.user?.id]);
+
+// Refresh Plus status after returning from Stripe Checkout.
+useEffect(()=>{
+if(!session?.user?.id) return;
+
+const params=new URLSearchParams(window.location.search);
+const checkoutStatus=params.get('subscription');
+
+if(checkoutStatus==='cancelled') {
+notify('Checkout cancelled. No subscription was started.');
+}
+
+if(checkoutStatus!=='success') return;
+
+let active=true;
+
+async function verifySubscription() {
+notify('Checkout complete. Confirming your FoodieFind+ subscription…');
+
+// Wait for Stripe's webhook to update the entitlement.
+for(let attempt=0;attempt<10;attempt++) {
+if(!active) return;
+
+if(attempt>0) {
+await new Promise(resolve=>setTimeout(resolve,2000));
+}
+
+const {data,error}=await supabase.rpc('get_my_is_plus');
+
+if(!active) return;
+
+if(!error&&data===true) {
+setIsPlus(true);
+notify('Welcome to FoodieFind+!');
+break;
+}
+}
+
+if(active) {
+const url=new URL(window.location.href);
+url.searchParams.delete('subscription');
+window.history.replaceState(
+{},
+document.title,
+url.pathname+url.search+url.hash
+);
+}
+}
+
+verifySubscription();
+
+return ()=>{active=false;};
+},[session?.user?.id]);
+
+// Load cloud saves and migrate old local saves.
+useEffect(()=>{
+let active=true;
+
+async function loadSavedRestaurants() {
+if(!session?.user?.id) {
+setSaved([]);
+setSavedCache([]);
+setSavedLoading(false);
+return;
+}
+
+setSavedLoading(true);
+
+try {
+const legacyIds=read('ff-saved',[]);
+const legacyCache=read('ff-saved-restaurants',[]);
+
+const legacyRestaurants=[...legacyCache,...demoRestaurants]
+.filter((restaurant,i,arr)=>
+legacyIds.some(id=>String(id)===String(restaurant.id)) &&
+arr.findIndex(item=>String(item.id)===String(restaurant.id))===i
+);
+
+let migrationHadErrors=false;
+
+for(const restaurant of legacyRestaurants) {
+const {data,error}=await supabase.rpc('save_restaurant',{
+p_restaurant_id:String(restaurant.id),
+p_restaurant_data:restaurant
+});
+
+const result=Array.isArray(data)?data[0]:data;
+
+if(error||!result?.success) {
+migrationHadErrors=true;
+console.warn('Could not migrate old saved restaurant:',restaurant.name,error||result?.error);
+}
+}
+
+const {data,error}=await supabase
+.from('saved_restaurants')
+.select('restaurant_id,restaurant_data')
+.eq('user_id',session.user.id)
+.order('created_at',{ascending:false});
+
+if(error) throw error;
+if(!active) return;
+
+const rows=data||[];
+
+setSaved(rows.map(row=>String(row.restaurant_id)));
+setSavedCache(rows.map(row=>({
+...row.restaurant_data,
+id:String(row.restaurant_id)
+})));
+
+if(!migrationHadErrors) {
+localStorage.removeItem('ff-saved');
+localStorage.removeItem('ff-saved-restaurants');
+} else {
+notify('Some older saves could not be migrated. Your original local data has been kept.');
+}
+
+} catch(error) {
+console.error('Saved restaurants loading failed:',error);
+if(active) notify(error.message||'Unable to load saved restaurants.');
+} finally {
+if(active) setSavedLoading(false);
+}
+}
+
+loadSavedRestaurants();
+return ()=>{active=false;};
+},[session?.user?.id]);
+
+useEffect(()=>{
+localStorage.setItem('ff-liked',JSON.stringify(liked));
+},[liked]);
 
 const filtered=useMemo(()=>restaurants.filter(r=>{
 const cuisineMatch=cuisine==='All'||r.cuisine===cuisine;
@@ -283,35 +595,35 @@ return cuisineMatch&&priceMatch&&ratingMatch&&searchMatch;
 useEffect(()=>setIndex(0),[query,cuisine,maxPrice,minRating,hasSearched]);
 
 const current=filtered[index];
-
-const savedRows=[...savedCache,...demoRestaurants].filter(
-(r,i,arr)=>saved.includes(r.id)&&arr.findIndex(x=>x.id===r.id)===i
-);
-
-const notify=message=>{
-setToast(message);
-window.clearTimeout(notify.timer);
-notify.timer=window.setTimeout(()=>setToast(''),3000);
-};
+const savedRows=savedCache;
 
 const searchNearby=async(lat,lon,searchRadius=radius)=>{
 setLocationBusy(true);
 setSearchError('');
+
 try {
 const results=await findNearbyRestaurants(lat,lon,searchRadius);
 const converted=results.map((r,i)=>convertOsmRestaurant(r,i,lat,lon));
+
 setLiveRestaurants(converted);
 setHasSearched(true);
 setUserCoords({latitude:lat,longitude:lon});
 setLocation(`${lat.toFixed(3)}, ${lon.toFixed(3)}`);
 setIndex(0);
+
 notify(converted.length
 ?`Found ${converted.length} nearby restaurants!`
 :'No restaurants found. Try a larger radius.');
 } catch(error) {
 console.error(error);
-setSearchError(error.message||'Unable to load restaurants.');
-notify('Restaurant search failed. Please try again.');
+
+const message=error?.message||'Unable to load restaurants. Please try again.';
+const friendlyMessage=message.includes('daily searches')
+?"You've used all 5 free searches for today. Your searches reset at 7:00 AM Thailand time. Upgrade to FoodieFind+ for unlimited searches."
+:message;
+
+setSearchError(friendlyMessage);
+notify(friendlyMessage);
 } finally {
 setLocationBusy(false);
 }
@@ -322,13 +634,11 @@ if(!navigator.geolocation) {
 notify('Location is not supported by this browser.');
 return;
 }
+
 setLocationBusy(true);
+
 navigator.geolocation.getCurrentPosition(
-position=>searchNearby(
-position.coords.latitude,
-position.coords.longitude,
-radius
-),
+position=>searchNearby(position.coords.latitude,position.coords.longitude,radius),
 error=>{
 console.error(error);
 setLocation('Location permission not granted');
@@ -345,27 +655,112 @@ setRadius(newRadius);
 if(userCoords) searchNearby(userCoords.latitude,userCoords.longitude,newRadius);
 };
 
-const toggleSave=restaurant=>{
+// Save or remove a restaurant using the secure Supabase RPC.
+const toggleSave=async restaurant=>{
 if(!restaurant) return;
-setSaved(previous=>previous.includes(restaurant.id)
-?previous.filter(id=>id!==restaurant.id)
-:[...previous,restaurant.id]);
+
+if(!session?.user) {
+notify('Please log in to save restaurants.');
+return;
+}
+
+const restaurantId=String(restaurant.id);
+const alreadySaved=saved.some(id=>String(id)===restaurantId);
+
+try {
+if(alreadySaved) {
+const {error}=await supabase.rpc('unsave_restaurant',{
+p_restaurant_id:restaurantId
+});
+
+if(error) throw error;
+
+setSaved(previous=>previous.filter(id=>String(id)!==restaurantId));
+setSavedCache(previous=>previous.filter(item=>String(item.id)!==restaurantId));
+notify('Restaurant removed from saved.');
+return;
+}
+
+const {data,error}=await supabase.rpc('save_restaurant',{
+p_restaurant_id:restaurantId,
+p_restaurant_data:restaurant
+});
+
+if(error) throw error;
+
+const result=Array.isArray(data)?data[0]:data;
+
+if(!result?.success) {
+notify(result?.error||'Unable to save this restaurant.');
+return;
+}
+
+setSaved(previous=>[...previous.filter(id=>String(id)!==restaurantId),restaurantId]);
 setSavedCache(previous=>[
 restaurant,
-...previous.filter(r=>r.id!==restaurant.id)
+...previous.filter(item=>String(item.id)!==restaurantId)
 ]);
+
+notify('Restaurant saved successfully!');
+} catch(error) {
+console.error('Save error:',error);
+notify(error.message||'Unable to update saved restaurants.');
+}
 };
 
-const swipe=direction=>{
+const swipe=async direction=>{
 if(!current) return;
+
+let usage;
+
+try {
+const {data,error}=await supabase.rpc('consume_daily_usage',{p_action:'swipe'});
+if(error) throw error;
+usage=Array.isArray(data)?data[0]:data;
+} catch(error) {
+console.error('Swipe limit check failed:',error);
+notify('Unable to check your swipe limit. Please try again.');
+return;
+}
+
+if(!usage?.allowed) {
+notify("You've used all 20 free swipes for today. Upgrade to FoodieFind+ for unlimited swipes.");
+return;
+}
+
 if(direction>0) {
 setLiked(previous=>previous.includes(current.id)?previous:[...previous,current.id]);
-setSaved(previous=>previous.includes(current.id)?previous:[...previous,current.id]);
-setSavedCache(previous=>[current,...previous.filter(r=>r.id!==current.id)]);
+
+if(!saved.some(id=>String(id)===String(current.id))) {
+const {data,error}=await supabase.rpc('save_restaurant',{
+p_restaurant_id:String(current.id),
+p_restaurant_data:current
+});
+
+if(error) {
+console.error('Automatic save failed:',error);
+notify('Liked, but the restaurant could not be saved.');
+} else {
+const result=Array.isArray(data)?data[0]:data;
+
+if(result?.success) {
+setSaved(previous=>[...previous,String(current.id)]);
+setSavedCache(previous=>[
+current,
+...previous.filter(item=>String(item.id)!==String(current.id))
+]);
 notify('Added to your favourites');
+} else {
+notify(result?.error||'Liked, but the save limit has been reached.');
+}
+}
+} else {
+notify('Added to your favourites');
+}
 } else {
 notify('Skipped');
 }
+
 setIndex(i=>i+1);
 };
 
@@ -376,13 +771,82 @@ pointerStart.current={x:event.clientX,y:event.clientY};
 
 const handlePointerUp=event=>{
 if(!pointerStart.current) return;
+
 const dx=event.clientX-pointerStart.current.x;
 const dy=event.clientY-pointerStart.current.y;
 pointerStart.current=null;
-if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.2) swipe(dx>0?1:-1);
+
+if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.2) {
+swipe(dx>0?1:-1);
+}
 };
 
 const reset=()=>setIndex(0);
+
+const handleLogout=async()=>{
+if(loggingOut) return;
+setLoggingOut(true);
+
+try {
+const {error}=await supabase.auth.signOut();
+if(error) throw error;
+setTab('Discover');
+notify('Logged out successfully.');
+} catch(error) {
+console.error('Logout failed:',error);
+notify(error.message||'Unable to log out. Please try again.');
+} finally {
+setLoggingOut(false);
+}
+};
+
+// Start a Stripe Checkout session.
+const handleCheckout=async plan=>{
+if(checkoutBusy) return;
+
+if(plan!=='monthly'&&plan!=='yearly') {
+notify('Invalid subscription plan.');
+return;
+}
+
+if(!session?.access_token) {
+notify('Please log in again before subscribing.');
+return;
+}
+
+setCheckoutBusy(true);
+
+try {
+const {data,error}=await supabase.functions.invoke(
+'create-checkout-session',
+{body:{plan}}
+);
+
+if(error) {
+let message=error.message||'Unable to start checkout.';
+
+try {
+const response=error.context;
+if(response&&typeof response.clone==='function') {
+const body=await response.clone().json();
+if(body?.error) message=body.error;
+}
+} catch {}
+
+throw new Error(message);
+}
+
+if(!data?.url) {
+throw new Error(data?.error||'Stripe did not return a checkout URL.');
+}
+
+window.location.assign(data.url);
+} catch(error) {
+console.error('Checkout error:',error);
+notify(error.message||'Unable to start checkout. Please try again.');
+setCheckoutBusy(false);
+}
+};
 
 const header=(title,sub)=>(
 <header className="top">
@@ -399,8 +863,7 @@ const header=(title,sub)=>(
 );
 
 const card=restaurant=>(
-<article className="restaurant-row" key={restaurant.id}
-onClick={()=>setSelected(restaurant)}>
+<article className="restaurant-row" key={restaurant.id} onClick={()=>setSelected(restaurant)}>
 <img src={restaurant.image} alt={restaurant.name}/>
 <div className="row-info">
 <b>{restaurant.name}</b>
@@ -410,22 +873,22 @@ onClick={()=>setSelected(restaurant)}>
 <span>{priceLabel(restaurant.price)}</span>
 {restaurant.distance!=null&&<span>{restaurant.distance.toFixed(1)} km</span>}
 </div>
-{restaurant.isOSM&&<small>
-{restaurant.openingHoursText?'Hours listed in OpenStreetMap':'Opening hours unavailable'}
-</small>}
+{restaurant.isOSM&&<small>{restaurant.openingHoursText?'Hours listed in OpenStreetMap':'Opening hours unavailable'}</small>}
 </div>
 <button className="save-mini" onClick={e=>{
 e.stopPropagation();
 toggleSave(restaurant);
 }}>
-<Heart size={19} fill={saved.includes(restaurant.id)?'currentColor':'none'}/>
+<Heart size={19} fill={saved.some(id=>String(id)===String(restaurant.id))?'currentColor':'none'}/>
 </button>
 </article>
 );
 
 const openHours=restaurant=>{
 if(!restaurant.isOSM) return <p>Opening hours unavailable.</p>;
+
 const hours=getHoursInfo(restaurant);
+
 return (
 <>
 <p>Current status unavailable from OpenStreetMap.</p>
@@ -448,6 +911,18 @@ const legalHeader=(title,subtitle)=>(
 </button>
 </header>
 );
+
+if(authLoading) {
+return (
+<div className="app-shell" style={{minHeight:'100vh',display:'grid',placeItems:'center'}}>
+Loading FoodieFind...
+</div>
+);
+}
+
+if(!session||passwordRecovery) {
+return <AuthScreen key={passwordRecovery?'recovery':'auth'} recovery={passwordRecovery}/>;
+}
 
 return (
 <div className="app-shell">
@@ -474,8 +949,7 @@ return (
 <div className="searchline">
 <div className="searchbox">
 <Search size={18}/>
-<input placeholder="Search food, places, cuisine…" value={query}
-onChange={e=>setQuery(e.target.value)}/>
+<input placeholder="Search food, places, cuisine…" value={query} onChange={e=>setQuery(e.target.value)}/>
 {query&&<button onClick={()=>setQuery('')}>×</button>}
 </div>
 <button className="filter-button" onClick={()=>setFilters(!filters)}>
@@ -501,8 +975,7 @@ onChange={e=>setQuery(e.target.value)}/>
 
 <div className="chips">
 {cuisines.map(c=>(
-<button key={c} className={cuisine===c?'chip selected':'chip'}
-onClick={()=>setCuisine(c)}>{c}</button>
+<button key={c} className={cuisine===c?'chip selected':'chip'} onClick={()=>setCuisine(c)}>{c}</button>
 ))}
 </div>
 
@@ -510,8 +983,7 @@ onClick={()=>setCuisine(c)}>{c}</button>
 <label>
 Maximum price
 {hasSearched&&<small>Unavailable for live OSM listings</small>}
-<select disabled={hasSearched} value={maxPrice}
-onChange={e=>setMaxPrice(+e.target.value)}>
+<select disabled={hasSearched} value={maxPrice} onChange={e=>setMaxPrice(+e.target.value)}>
 <option value="1">฿</option>
 <option value="2">฿฿</option>
 <option value="3">฿฿฿</option>
@@ -520,17 +992,14 @@ onChange={e=>setMaxPrice(+e.target.value)}>
 <label>
 Minimum rating
 {hasSearched&&<small>Ratings are not provided by OSM</small>}
-<select disabled={hasSearched} value={minRating}
-onChange={e=>setMinRating(+e.target.value)}>
+<select disabled={hasSearched} value={minRating} onChange={e=>setMinRating(+e.target.value)}>
 <option value="0">Any</option>
 <option value="4">4.0+</option>
 <option value="4.5">4.5+</option>
 <option value="4.7">4.7+</option>
 </select>
 </label>
-<button className="text-button" onClick={()=>{
-setMaxPrice(3);setMinRating(0);setCuisine('All');
-}}>Reset filters</button>
+<button className="text-button" onClick={()=>{setMaxPrice(3);setMinRating(0);setCuisine('All');}}>Reset filters</button>
 </div>}
 
 {searchError&&<div className="note-box">
@@ -542,21 +1011,18 @@ setMaxPrice(3);setMinRating(0);setCuisine('All');
 <h2>Your next favourite</h2>
 <span>{filtered.length?Math.min(index+1,filtered.length):0} / {filtered.length}</span>
 </div>
-<p className="data-label">
-{hasSearched?'LIVE RESULTS · OPENSTREETMAP':'DEMO RESTAURANTS · FIND NEARBY TO SEARCH LIVE'}
-</p>
+
+<p className="data-label">{hasSearched?'LIVE RESULTS · OPENSTREETMAP':'DEMO RESTAURANTS · FIND NEARBY TO SEARCH LIVE'}</p>
 {hasSearched&&<OSMAttribution/>}
 
 {current?(
 <div className="swipe-wrap">
-<div className="swipe-card" style={{touchAction:'pan-y',cursor:'grab'}}
-onPointerDown={handlePointerDown} onPointerUp={handlePointerUp}
-onPointerCancel={()=>{pointerStart.current=null;}}>
+<div className="swipe-card" style={{touchAction:'pan-y',cursor:'grab'}} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} onPointerCancel={()=>{pointerStart.current=null;}}>
 <img src={current.image} alt={current.name}/>
 <div className="shade"/>
 <div className="pick">✦ {current.isOSM?'NEAR YOU':'PICK FOR YOU'}</div>
 <button className="heart-top" onClick={()=>toggleSave(current)}>
-<Heart fill={saved.includes(current.id)?'currentColor':'none'}/>
+<Heart fill={saved.some(id=>String(id)===String(current.id))?'currentColor':'none'}/>
 </button>
 <div className="card-content">
 <div className="card-stats">
@@ -568,9 +1034,7 @@ onPointerCancel={()=>{pointerStart.current=null;}}>
 <p><MapPin size={14}/> {current.area}</p>
 {current.distance!=null&&<p><Navigation size={14}/>{current.distance.toFixed(1)} km away</p>}
 {current.reviewCount>0&&<p>{current.reviewCount.toLocaleString()} reviews</p>}
-{current.isOSM&&<p>
-{current.openingHoursText?`Opening hours: ${current.openingHoursText}`:'Opening hours unavailable'}
-</p>}
+{current.isOSM&&<p>{current.openingHoursText?`Opening hours: ${current.openingHoursText}`:'Opening hours unavailable'}</p>}
 <p className="description">{current.description}</p>
 <div className="tags">{current.tags.map(tag=><span key={tag}>{tag}</span>)}</div>
 <button className="details-link" onClick={()=>setSelected(current)}>
@@ -622,7 +1086,9 @@ View restaurant details <ChevronRight size={16}/>
 {tab==='Saved'&&<>
 {header('Saved','Your shortlist of places to try.')}
 <div className="list-wrap">
-{savedRows.length?savedRows.map(card):(
+{savedLoading?(
+<div className="empty"><p>Loading your saved restaurants...</p></div>
+):savedRows.length? savedRows.map(card):(
 <div className="empty">
 <Bookmark size={34}/>
 <h2>No saved restaurants yet</h2>
@@ -634,26 +1100,53 @@ View restaurant details <ChevronRight size={16}/>
 </>}
 
 {tab==='FoodieFind+'&&<>
-{header('FoodieFind+','A more personal way to discover.')}
+{header('FoodieFind+','More discovery, fewer limits.')}
 <section className="plus-card">
 <div className="plus-kicker"><Crown size={17}/> FOODIEFIND PLUS</div>
-<h2>Find places<br/>you'll love.</h2>
-<p>Advanced discovery built around your taste.</p>
+<h2>Discover more.<br/>Save more.</h2>
+<p>Enjoy more of the restaurant discovery experience.</p>
+
+{isPlus ? (
+<>
+<div className="price-line"><strong>You're a Plus member!</strong></div>
+<p>Your subscription is active or in its free trial.</p>
+</>
+) : (
+<>
 <div className="price-line"><strong>$3.99</strong><span>/ month</span></div>
 <p className="annual">or $29.99 per year</p>
+
 <div className="benefits">
 {[
-'Advanced cuisine, price and atmosphere filters',
-'Personalised recommendations based on your taste',
-'Unlimited curated restaurant collections',
-'Group discovery and shared shortlists',
-'Ad-free discovery experience'
+'Unlimited Find Nearby searches',
+'Unlimited restaurant swipes',
+'Unlimited saved restaurants'
 ].map(x=><div key={x}><span>✓</span>{x}</div>)}
 </div>
-<button className="primary full" onClick={()=>
-notify('Subscriptions are a preview. Online billing will be connected before launch.')
-}>{trialStarted?'Trial preview activated':'Start 7-day free trial'}</button>
-<small className="disclaimer">Subscription preview only. No payment is taken.</small>
+
+<button
+className="primary full"
+onClick={()=>handleCheckout('monthly')}
+disabled={checkoutBusy}
+>
+{checkoutBusy?'Connecting to Stripe…':'Start 7-day free trial · Monthly'}
+</button>
+
+<button
+className="primary full"
+style={{marginTop:'12px'}}
+onClick={()=>handleCheckout('yearly')}
+disabled={checkoutBusy}
+>
+{checkoutBusy?'Connecting to Stripe…':'Start 7-day free trial · Yearly'}
+</button>
+
+<small className="disclaimer">
+7-day free trial. Subscription renews automatically at the selected
+price unless cancelled. Payment details may be required at checkout.
+</small>
+</>
+)}
 </section>
 </>}
 
@@ -661,15 +1154,20 @@ notify('Subscriptions are a preview. Online billing will be connected before lau
 {header('Your profile','Your FoodieFind activity.')}
 <div className="profile-card">
 <div className="avatar"><UserRound/></div>
-<h2>Food explorer</h2>
-<p>Build your taste profile as you discover.</p>
+<h2>{session.user.email}</h2>
+<p>Your FoodieFind account.</p>
 <div className="stats">
 <div><b>{liked.length}</b><small>LIKED</small></div>
 <div><b>{saved.length}</b><small>SAVED</small></div>
 <div><b>{restaurants.length}</b><small>{hasSearched?'NEARBY':'DEMO PLACES'}</small></div>
 </div>
+<button className="primary full" onClick={handleLogout} disabled={loggingOut}>
+<LogOut size={16}/>{loggingOut?'Logging out…':'Log out'}
+</button>
 </div>
-<div className="note-box">Your activity is currently saved on this device only. Account syncing will be added later.</div>
+<div className="note-box">
+Your saved restaurants are synced with your FoodieFind account. Your likes remain stored on this device.
+</div>
 </>}
 
 {tab==='Licences'&&<>
@@ -680,37 +1178,30 @@ notify('Subscriptions are a preview. Online billing will be connected before lau
 <p>© OpenStreetMap contributors.</p>
 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">View OpenStreetMap copyright information ↗</a>
 </LegalSection>
-
 <LegalSection title="Open Database Licence (ODbL)">
 <p>OpenStreetMap data is made available under the Open Database Licence (ODbL). Commercial use is permitted, subject to the licence conditions.</p>
 <p>These conditions may include attribution and share-alike obligations when distributing certain databases derived from OSM data.</p>
 <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Read the ODbL licence ↗</a>
 </LegalSection>
-
 <LegalSection title="Map Services">
 <p>Map tiles are provided by OpenStreetMap's public tile service. Use of this service is subject to its usage policy.</p>
 <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noreferrer">Read the tile usage policy ↗</a>
 <p>Map issues can be reported to OpenStreetMap.</p>
 <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Report a map issue ↗</a>
 </LegalSection>
-
 <LegalSection title="Restaurant Information">
 <p>Restaurant names, locations and other available details may be incomplete, inaccurate or outdated. Opening hours and other information should be verified with the restaurant before visiting.</p>
 </LegalSection>
-
 <LegalSection title="Third-Party Services and Images">
 <p>FoodieFind uses third-party services to retrieve geographic information and display maps. Restaurant images may be illustrative rather than actual photographs of the listed restaurant.</p>
 </LegalSection>
-
 <LegalSection title="FoodieFind Ownership">
 <p>FoodieFind's original branding, software and interface are separate from OpenStreetMap data and are subject to their respective ownership and licensing terms.</p>
 </LegalSection>
-
 <LegalSection title="Contact">
 <p>For questions about data sources or licensing, please contact FoodieFind Support.</p>
 <p>Contact email: trainingnoo@gmail.com</p>
 </LegalSection>
-
 <p style={{fontSize:'12px',opacity:0.65,lineHeight:1.6}}>
 Last updated: 16 December 2026. This page provides general licensing information and does not replace applicable licence notices or database-sharing obligations.
 </p>
@@ -723,86 +1214,66 @@ Last updated: 16 December 2026. This page provides general licensing information
 <div style={{maxWidth:'760px',margin:'0 auto',display:'grid',gap:'16px'}}>
 <LegalSection title="1. About FoodieFind">
 <p>FoodieFind is an independently operated restaurant discovery project. This policy explains how information is handled when you use the website.</p>
-<p>Privacy contact: FoodieFind Support — contact email coming soon.</p>
+<p>Privacy contact: trainingnoo@gmail.com</p>
 </LegalSection>
-
 <LegalSection title="2. Information We Handle">
+<p><b>Account information:</b> When you register, Supabase Authentication processes your email address and password credentials to provide account access and verification.</p>
 <p><b>Location:</b> If you grant browser location permission, FoodieFind obtains your device coordinates to search for nearby restaurants.</p>
 <p><b>Search requests:</b> Your search coordinates and selected radius are sent to our Supabase backend to retrieve nearby restaurant information.</p>
-<p><b>Saved restaurants and likes:</b> These are currently stored in your browser's local storage on your device.</p>
+<p><b>Saved restaurants:</b> These are stored in your FoodieFind account through Supabase. Likes remain stored in your browser's local storage.</p>
 <p><b>Technical information:</b> Our backend and service providers may process IP addresses, request details, timestamps, browser information and diagnostic information.</p>
-<p>FoodieFind currently does not require account registration or collect payment information through this website.</p>
 </LegalSection>
-
 <LegalSection title="3. How We Use Information">
 <ul>
+<li>To create and manage user accounts.</li>
+<li>To authenticate users and support password recovery.</li>
 <li>To search for restaurants near your chosen location.</li>
 <li>To display restaurant locations on the map.</li>
-<li>To remember saved restaurants and likes on your device.</li>
+<li>To store and sync saved restaurants across devices.</li>
+<li>To remember likes on your device.</li>
 <li>To cache restaurant search results and reduce repeated requests.</li>
 <li>To manage request limits, maintain service security and troubleshoot errors.</li>
 </ul>
 </LegalSection>
-
 <LegalSection title="4. Location Permission">
 <p>Location access is requested through your browser. You can refuse permission or disable it through your browser or device settings.</p>
 <p>When you request a nearby search, coordinates are sent to FoodieFind's backend and used to query the Overpass service. Avoid using the service if you do not want your search location processed by these services.</p>
 <p>Without location permission, nearby searches may not work as intended. You can still explore the demo listings.</p>
 </LegalSection>
-
 <LegalSection title="5. Third-Party Services">
-<p><b>Supabase:</b> Provides backend infrastructure, database storage, restaurant caching and request management.</p>
+<p><b>Supabase:</b> Provides authentication, backend infrastructure, database storage, restaurant caching and request management.</p>
 <p><b>OpenStreetMap:</b> Supplies geographic and map data under its applicable licence.</p>
 <p><b>Overpass provider (ovp.dresel.systems):</b> Retrieves OpenStreetMap data for nearby searches.</p>
-<p><b>Unsplash:</b> Provides illustrative images used in the interface.</p>
+<p><b>Pexels:</b> Provides illustrative images used in the interface.</p>
 <p>These providers operate under their own terms and privacy policies. Their processing may take place outside Thailand.</p>
 </LegalSection>
-
-<LegalSection title="6. Overpass Provider Logs">
-<p>The Overpass provider publishes that it processes IP addresses, request URLs and technical information. It also logs query text, which can include search coordinates, along with query timing and resource information.</p>
-<p>The provider states that these logs are retained for 14 days and then automatically deleted. It states that it processes these logs as an independent controller for service operation, troubleshooting and abuse prevention, rather than under a standard data-processing agreement with FoodieFind.</p>
-<a href="https://ovp.dresel.systems/en/impressum.html" target="_blank" rel="noreferrer">Overpass provider privacy notice ↗</a>
-<p>Do not include personal or confidential information in restaurant searches.</p>
-</LegalSection>
-
-<LegalSection title="7. Data Storage and Retention">
-<p>Saved restaurants and likes are currently stored in browser local storage until you remove them or clear your browser data.</p>
+<LegalSection title="6. Data Storage and Retention">
+<p>Account information is processed by Supabase Authentication according to its service terms and applicable settings.</p>
+<p>Saved restaurants are stored in your Supabase account. Likes remain in browser local storage until you remove them or clear your browser data.</p>
 <p>FoodieFind's restaurant cache is configured with a six-hour expiry period. This is a cache expiry setting, not a statement that all server backups, logs or other records are deleted after six hours.</p>
-<p>Our backend rate-limiting records and service logs may have separate retention periods. These will be described more precisely as our production data practices are finalised.</p>
+<p>Our backend rate-limiting records and service logs may have separate retention periods.</p>
 <p>Third-party providers apply their own retention policies.</p>
 </LegalSection>
-
-<LegalSection title="8. Cookies and Local Storage">
-<p>FoodieFind currently uses browser local storage to remember saved restaurants and likes. This information is stored on your device. Clearing browser storage may remove it.</p>
-<p>Our hosting platform or third-party services may use technical mechanisms necessary to provide and secure their services.</p>
-</LegalSection>
-
-<LegalSection title="9. Your Privacy Choices and Rights">
-<p>You can deny or revoke browser location permission through your device settings. You can clear saved restaurants and likes by clearing the website's local storage.</p>
+<LegalSection title="7. Your Privacy Choices and Rights">
+<p>You can deny or revoke browser location permission through your device settings. You can remove saved restaurants through the Saved section. Likes can be cleared by clearing the website's local storage.</p>
+<p>For account-related requests, including account deletion, contact FoodieFind Support at trainingnoo@gmail.com.</p>
 <p>Depending on applicable law, you may have rights to request access to, correction of, deletion of, restriction of or objection to certain personal data, and to lodge a complaint with the relevant authority.</p>
-<p>For privacy requests, contact FoodieFind Support. A working contact address and request-handling process must be established before public launch.</p>
 </LegalSection>
-
-<LegalSection title="10. Children's Privacy">
-<p>FoodieFind is not currently designed to collect personal information through account registration. We will review applicable age-related privacy requirements and appropriate safeguards before public launch.</p>
+<LegalSection title="8. Children's Privacy">
+<p>FoodieFind will review applicable age-related privacy requirements and appropriate safeguards before public launch.</p>
 </LegalSection>
-
-<LegalSection title="11. International Processing">
+<LegalSection title="9. International Processing">
 <p>FoodieFind uses third-party infrastructure and services. Information may be processed in countries outside Thailand. Applicable safeguards and transfer requirements will be reviewed before public launch.</p>
 </LegalSection>
-
-<LegalSection title="12. Policy Changes">
+<LegalSection title="10. Policy Changes">
 <p>This policy may be updated as FoodieFind develops new features or changes its data practices. The latest version will be published on this page.</p>
 </LegalSection>
-
-<LegalSection title="13. Contact">
+<LegalSection title="11. Contact">
 <p>FoodieFind is currently independently operated.</p>
-<p>Privacy contact: FoodieFind Support.</p>
-<p>Contact email: trainingnoo@gmail.com</p>
+<p>Privacy contact: trainingnoo@gmail.com</p>
 </LegalSection>
-
 <p style={{fontSize:'12px',opacity:0.65,lineHeight:1.6}}>
-Last updated: 16 December 2026. This is a draft privacy disclosure based on the current known FoodieFind implementation. It must be checked against the actual hosting, logging, analytics, retention, international transfer and privacy-request arrangements before launch.
+Last updated: 17 December 2026. This is a draft privacy disclosure based on the current known FoodieFind implementation. It must be checked against actual hosting, authentication, logging, retention, international transfer and privacy-request arrangements before launch.
 </p>
 <button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
 </div>
@@ -853,7 +1324,7 @@ Open in OpenStreetMap <ArrowUpRight size={16}/>
 </a>
 )}
 <button className="primary full" onClick={()=>toggleSave(selected)}>
-{saved.includes(selected.id)?'Remove from saved':'Save restaurant'}
+{saved.some(id=>String(id)===String(selected.id))?'Remove from saved':'Save restaurant'}
 </button>
 </div>
 </div>
