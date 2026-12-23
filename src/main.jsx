@@ -373,7 +373,8 @@ const [hasSearched,setHasSearched]=useState(false);
 const [searchError,setSearchError]=useState('');
 const [userCoords,setUserCoords]=useState(null);
 const [loggingOut,setLoggingOut]=useState(false);
-const [checkoutBusy,setCheckoutBusy]=useState(false);
+const[checkoutBusy,setCheckoutBusy]=useState(false);
+const [portalBusy,setPortalBusy]=useState(false);
 
 const pointerStart=useRef(null);
 const restaurants=hasSearched?liveRestaurants:demoRestaurants;
@@ -848,6 +849,44 @@ setCheckoutBusy(false);
 }
 };
 
+// Open the Stripe Customer Portal.
+const handleManageSubscription = async () => {
+if (portalBusy) return;
+
+setPortalBusy(true);
+
+try {
+const { data, error } = await supabase.functions.invoke(
+'create-customer-portal',
+{ body: {} }
+);
+
+if (error) {
+let message = error.message || 'Unable to open billing portal.';
+
+try {
+const response = error.context;
+if (response && typeof response.clone === 'function') {
+const body = await response.clone().json();
+if (body?.error) message = body.error;
+}
+} catch {}
+
+throw new Error(message);
+}
+
+if (!data?.url) {
+throw new Error(data?.error || 'Stripe did not return a portal URL.');
+}
+
+window.location.assign(data.url);
+} catch (error) {
+console.error('Billing portal error:', error);
+notify(error.message || 'Unable to open subscription management.');
+setPortalBusy(false);
+}
+};
+
 const header=(title,sub)=>(
 <header className="top">
 <div>
@@ -1150,6 +1189,17 @@ price unless cancelled. Payment details may be required at checkout.
 </section>
 </>}
 
+{isPlus && (
+<button
+className="primary full"
+style={{marginBottom:'12px'}}
+onClick={handleManageSubscription}
+disabled={portalBusy}
+>
+{portalBusy ? 'Opening…' : 'Manage Subscription'}
+</button>
+)}
+
 {tab==='Profile'&&<>
 {header('Your profile','Your FoodieFind activity.')}
 <div className="profile-card">
@@ -1161,6 +1211,18 @@ price unless cancelled. Payment details may be required at checkout.
 <div><b>{saved.length}</b><small>SAVED</small></div>
 <div><b>{restaurants.length}</b><small>{hasSearched?'NEARBY':'DEMO PLACES'}</small></div>
 </div>
+{isPlus && (
+<button
+className="primary full"
+style={{ marginBottom: '12px' }}
+onClick={handleManageSubscription}
+disabled={portalBusy}
+>
+{portalBusy ? 'Opening…' : 'Manage Subscription'}
+</button>
+)}
+
+
 <button className="primary full" onClick={handleLogout} disabled={loggingOut}>
 <LogOut size={16}/>{loggingOut?'Logging out…':'Log out'}
 </button>
