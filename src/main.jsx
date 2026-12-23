@@ -1340,6 +1340,137 @@ Last updated: 17 December 2026. This is a draft privacy disclosure based on the 
 <button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
 </div>
 </>}
+
+{tab==='Terms'&&<>
+{legalHeader('Terms of Service','Rules for using FoodieFind.')}
+<div style={{maxWidth:'760px',margin:'0 auto',display:'grid',gap:'16px'}}>
+
+<LegalSection title="1. About FoodieFind">
+<p>FoodieFind is an independently operated restaurant discovery project. It is not currently presented as a registered company.</p>
+<p>By accessing or using FoodieFind, you agree to these Terms.</p>
+<p>Contact: trainingnoo@gmail.com</p>
+</LegalSection>
+
+<LegalSection title="2. Eligibility and Accounts">
+<p>You must be legally capable of agreeing to these Terms under the laws applicable to you. Where required, users who are not legally capable must use the service with appropriate parental or guardian involvement.</p>
+<p>You are responsible for maintaining the security of your account credentials and for activity conducted through your account.</p>
+</LegalSection>
+
+<LegalSection title="3. The Service">
+<p>FoodieFind provides restaurant discovery, nearby search, maps, restaurant information, saved lists and optional paid features.</p>
+<p>Features may change, be limited, suspended or discontinued as the project develops.</p>
+<p>FoodieFind does not own, operate, inspect or endorse the restaurants listed.</p>
+</LegalSection>
+
+<LegalSection title="4. Restaurant Information">
+<p>Restaurant names, addresses, categories, locations, ratings, opening hours, images and other information may be incomplete, inaccurate or outdated.</p>
+<p>You should independently verify important information directly with the restaurant before visiting.</p>
+<p>FoodieFind does not guarantee restaurant quality, availability, safety, prices or opening hours.</p>
+</LegalSection>
+
+<LegalSection title="5. Acceptable Use">
+<p>You agree not to misuse the service, interfere with its operation, attempt unauthorised access, overload its infrastructure, scrape information in violation of applicable terms, or use the service for unlawful purposes.</p>
+</LegalSection>
+
+<LegalSection title="6. Subscriptions">
+<p>Some features require FoodieFind+. Subscription prices, trial details, renewal and cancellation information are described on the Subscription & Billing page and at checkout.</p>
+</LegalSection>
+
+<LegalSection title="7. Third-Party Services">
+<p>FoodieFind uses third-party services that may include Supabase, Stripe, Cloudflare, OpenStreetMap, Overpass and Pexels.</p>
+<p>Your use of third-party services may also be subject to their own terms and privacy policies.</p>
+</LegalSection>
+
+<LegalSection title="8. Intellectual Property and Open Data">
+<p>FoodieFind's original software, branding and interface are separate from third-party data and materials.</p>
+<p>OpenStreetMap data is provided under the ODbL. Other third-party materials remain subject to their respective licences.</p>
+</LegalSection>
+
+<LegalSection title="9. Availability">
+<p>The service is provided on an as-available basis. We do not guarantee uninterrupted availability, error-free operation or that every feature will always be available.</p>
+</LegalSection>
+
+<LegalSection title="10. Limitation of Liability">
+<p>To the extent permitted by applicable law, FoodieFind is not liable for indirect or consequential losses arising from use of the service, reliance on restaurant information, third-party service interruptions or inability to access the service.</p>
+<p>Nothing in these Terms excludes liability that cannot lawfully be excluded.</p>
+</LegalSection>
+
+<LegalSection title="11. Suspension and Termination">
+<p>We may restrict or suspend access where reasonably necessary to protect the service, users or third parties, address misuse, or comply with applicable law.</p>
+<p>You may stop using FoodieFind at any time.</p>
+</LegalSection>
+
+<LegalSection title="12. Changes to These Terms">
+<p>We may update these Terms as the service develops. The latest version will be published on this page.</p>
+</LegalSection>
+
+<LegalSection title="13. Governing Law and Contact">
+<p>These Terms are intended to be governed by the laws of Thailand, subject to mandatory consumer protections that may apply.</p>
+<p>Contact: trainingnoo@gmail.com</p>
+</LegalSection>
+
+<p style={{fontSize:'12px',opacity:0.65}}>
+Last updated: 23 December 2026. These Terms are a general draft and should be reviewed for compliance with applicable law.
+</p>
+
+<button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
+</div>
+</>}
+
+{tab==='Subscription'&&<>
+{legalHeader('Subscription & Billing','FoodieFind+ pricing, trial and cancellation.')}
+<div style={{maxWidth:'760px',margin:'0 auto',display:'grid',gap:'16px'}}>
+
+<LegalSection title="1. Subscription Plans">
+<p><b>Monthly:</b> USD $3.99 per month.</p>
+<p><b>Annual:</b> USD $29.99 per year.</p>
+<p>The final price and applicable taxes or charges will be shown at checkout.</p>
+</LegalSection>
+
+<LegalSection title="2. Seven-Day Free Trial">
+<p>Eligible subscriptions may include a seven-day free trial.</p>
+<p>Unless cancelled before the trial ends, the subscription may automatically convert into a paid subscription at the price and billing interval displayed at checkout.</p>
+<p>Trial eligibility and payment requirements are determined by the checkout configuration.</p>
+</LegalSection>
+
+<LegalSection title="3. Automatic Renewal">
+<p>Subscriptions automatically renew at the end of each billing period unless cancelled before the next renewal.</p>
+<p>By subscribing, you authorise recurring billing through Stripe at the displayed price.</p>
+</LegalSection>
+
+<LegalSection title="4. Cancellation">
+<p>You can manage or cancel your subscription using the Manage Subscription button in your FoodieFind profile or FoodieFind+ page.</p>
+<p>Cancellation prevents future renewals. Access to paid features may continue until the end of the current billing period, subject to the subscription configuration.</p>
+<p>If you cannot access the billing portal, contact trainingnoo@gmail.com.</p>
+</LegalSection>
+
+<LegalSection title="5. Payments">
+<p>Payments are processed by Stripe. FoodieFind does not intend to store full payment-card details.</p>
+<p>Stripe processes payment information under its own terms and privacy policy.</p>
+<p>Failed payments may result in payment retries, suspension or loss of paid access according to the applicable billing configuration.</p>
+</LegalSection>
+
+<LegalSection title="6. Refunds">
+<p>Except where required by applicable law or expressly stated at checkout, payments are generally non-refundable for a billing period that has already started.</p>
+<p>This does not affect mandatory consumer rights or remedies that apply under applicable law.</p>
+<p>For billing questions or refund requests, contact trainingnoo@gmail.com. Do not send full payment-card details.</p>
+</LegalSection>
+
+<LegalSection title="7. Pricing and Feature Changes">
+<p>We may change subscription prices or included features. Changes affecting existing subscriptions will be communicated where required by applicable law and payment-provider rules.</p>
+</LegalSection>
+
+<LegalSection title="8. Contact">
+<p>Billing support: trainingnoo@gmail.com</p>
+</LegalSection>
+
+<p style={{fontSize:'12px',opacity:0.65}}>
+Last updated: 23 December 2026. Check the actual Stripe trial, renewal and cancellation configuration before launch.
+</p>
+
+<button className="primary full" onClick={()=>setTab('Discover')}>Back to Discover</button>
+</div>
+</>}
 </main>
 
 <nav className="mobile-nav">
@@ -1399,6 +1530,22 @@ Open in OpenStreetMap <ArrowUpRight size={16}/>
 © {new Date().getFullYear()} FoodieFind · Discover your next favourite.
 <span>{hasSearched?'OpenStreetMap results':'Demo restaurant data'}</span>
 <div style={{display:'flex',gap:'12px',justifyContent:'center',flexWrap:'wrap'}}>
+<button className="text-button" onClick={()=>setTab('Licences')}>
+<FileText size={14}/> Open Data & Licences
+</button>
+
+<button className="text-button" onClick={()=>setTab('Privacy')}>
+<ShieldCheck size={14}/> Privacy Policy
+</button>
+
+<button className="text-button" onClick={()=>setTab('Terms')}>
+<FileText size={14}/> Terms of Service
+</button>
+
+<button className="text-button" onClick={()=>setTab('Subscription')}>
+<Crown size={14}/> Subscription & Billing
+</button>
+
 <button className="text-button" onClick={()=>setTab('Licences')}>
 <FileText size={14}/> Open Data & Licences
 </button>
