@@ -375,6 +375,8 @@ const [userCoords,setUserCoords]=useState(null);
 const [loggingOut,setLoggingOut]=useState(false);
 const[checkoutBusy,setCheckoutBusy]=useState(false);
 const [portalBusy,setPortalBusy]=useState(false);
+const [deleteConfirm, setDeleteConfirm] = useState(false);
+const [deleteBusy, setDeleteBusy] = useState(false);
 
 const pointerStart=useRef(null);
 const restaurants=hasSearched?liveRestaurants:demoRestaurants;
@@ -396,6 +398,28 @@ if(error) console.error('Session error:',error);
 if(mounted) {
 setSession(data?.session??null);
 setAuthLoading(false);
+}
+
+async function handleDeleteAccount() {
+if (!deleteConfirm) return;
+
+setDeleteBusy(true);
+
+try {
+const { data, error } = await supabase.functions.invoke(
+'delete-account'
+);
+
+if (error) throw error;
+if (data?.error) throw new Error(data.error);
+
+await supabase.auth.signOut();
+window.location.reload();
+} catch (error) {
+alert(error.message || 'Unable to delete account. Please try again.');
+} finally {
+setDeleteBusy(false);
+}
 }
 }
 
@@ -1226,6 +1250,41 @@ disabled={portalBusy}
 <button className="primary full" onClick={handleLogout} disabled={loggingOut}>
 <LogOut size={16}/>{loggingOut?'Logging out…':'Log out'}
 </button>
+<button
+className="text-button"
+style={{ color: '#dc2626', marginTop: '16px' }}
+onClick={() => setDeleteConfirm(true)}
+>
+Delete Account
+</button>
+
+{deleteConfirm && (
+<div className="note-box" style={{ marginTop: '12px' }}>
+<h3>Delete your account?</h3>
+<p>
+This action is permanent. Your account and associated
+personal data will be deleted where legally permitted.
+Any active subscription must be cancelled separately.
+</p>
+
+<button
+className="primary full"
+style={{ background: '#dc2626' }}
+onClick={handleDeleteAccount}
+disabled={deleteBusy}
+>
+{deleteBusy ? 'Deleting…' : 'Confirm Delete Account'}
+</button>
+
+<button
+className="text-button"
+onClick={() => setDeleteConfirm(false)}
+disabled={deleteBusy}
+>
+Cancel
+</button>
+</div>
+)}
 </div>
 <div className="note-box">
 Your saved restaurants are synced with your FoodieFind account. Your likes remain stored on this device.
