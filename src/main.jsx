@@ -407,7 +407,10 @@ setDeleteBusy(true);
 
 try {
 const { data, error } = await supabase.functions.invoke(
-'delete-account'
+'delete-account',
+{
+body: { confirm: true },
+}
 );
 
 if (error) throw error;
