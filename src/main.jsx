@@ -378,28 +378,6 @@ const [portalBusy,setPortalBusy]=useState(false);
 const [deleteConfirm, setDeleteConfirm] = useState(false);
 const [deleteBusy, setDeleteBusy] = useState(false);
 
-const pointerStart=useRef(null);
-const restaurants=hasSearched?liveRestaurants:demoRestaurants;
-
-const notify=message=>{
-setToast(message);
-window.clearTimeout(notify.timer);
-notify.timer=window.setTimeout(()=>setToast(''),3500);
-};
-
-// Authentication session
-useEffect(()=>{
-let mounted=true;
-
-async function initializeAuth() {
-const {data,error}=await supabase.auth.getSession();
-if(error) console.error('Session error:',error);
-
-if(mounted) {
-setSession(data?.session??null);
-setAuthLoading(false);
-}
-
 async function handleDeleteAccount() {
 if (!deleteConfirm) return;
 
@@ -424,6 +402,30 @@ alert(error.message || 'Unable to delete account. Please try again.');
 setDeleteBusy(false);
 }
 }
+
+const pointerStart=useRef(null);
+const restaurants=hasSearched?liveRestaurants:demoRestaurants;
+
+const notify=message=>{
+setToast(message);
+window.clearTimeout(notify.timer);
+notify.timer=window.setTimeout(()=>setToast(''),3500);
+};
+
+// Authentication session
+useEffect(()=>{
+let mounted=true;
+
+async function initializeAuth() {
+const {data,error}=await supabase.auth.getSession();
+if(error) console.error('Session error:',error);
+
+if(mounted) {
+setSession(data?.session??null);
+setAuthLoading(false);
+}
+
+
 }
 
 initializeAuth();
