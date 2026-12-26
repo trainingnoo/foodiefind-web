@@ -866,10 +866,18 @@ if(body?.error) message=body.error;
 throw new Error(message);
 }
 
-if(!data?.url) {
-throw new Error(data?.error||'Stripe did not return a checkout URL.');
+if (!data?.url) {
+throw new Error(data?.error || 'Stripe did not return a checkout URL.');
 }
 
+// TikTok: Track successful checkout initiation
+try {
+window.ttq?.track('InitiateCheckout');
+} catch (trackingError) {
+console.warn('TikTok tracking failed:', trackingError);
+}
+
+// Redirect to Stripe Checkout
 window.location.assign(data.url);
 } catch(error) {
 console.error('Checkout error:',error);
