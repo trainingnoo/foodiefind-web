@@ -872,8 +872,15 @@ throw new Error(data?.error || 'Stripe did not return a checkout URL.');
 
 // TikTok: Track successful checkout initiation
 try {
-window.ttq?.track('InitiateCheckout');
-} catch (trackingError) {
+window.ttq?.track('InitiateCheckout', {
+contents: [
+{
+content_id: `foodiefind_plus_${plan}`,
+content_type: 'product',
+content_name: `FoodieFind+ ${plan}`
+}
+]
+});} catch (trackingError) {
 console.warn('TikTok tracking failed:', trackingError);
 }
 
