@@ -465,6 +465,7 @@ return;
 }
 
 const {data,error}=await supabase.rpc('get_my_is_plus');
+
 if(!active) return;
 
 if(error) {
@@ -481,57 +482,76 @@ return ()=>{active=false;};
 },[session?.user?.id]);
 
 // Refresh Plus status after returning from Stripe Checkout.
-useEffect(()=>{
-if(!session?.user?.id) return;
+// Refresh Plus status from Supabase.
+useEffect(() => {
+if (!session?.user?.id) {
+setIsPlus(false);
+return;
+}
 
-const params=new URLSearchParams(window.location.search);
-const checkoutStatus=params.get('subscription');
+let active = true;
 
-if(checkoutStatus==='cancelled') {
+async function verifySubscription() {
+const params = new URLSearchParams(window.location.search);
+const checkoutStatus = params.get('subscription');
+
+if (checkoutStatus === 'cancelled') {
 notify('Checkout cancelled. No subscription was started.');
 }
 
-if(checkoutStatus!=='success') return;
-
-let active=true;
-
-async function verifySubscription() {
+if (checkoutStatus === 'success') {
 notify('Checkout complete. Confirming your FoodieFind+ subscription…');
-
-// Wait for Stripe's webhook to update the entitlement.
-for(let attempt=0;attempt<10;attempt++) {
-if(!active) return;
-
-if(attempt>0) {
-await new Promise(resolve=>setTimeout(resolve,2000));
 }
 
-const {data,error}=await supabase.rpc('get_my_is_plus');
+// Allow the Stripe webhook time to update after checkout.
+const attempts = checkoutStatus === 'success' ? 10 : 1;
 
-if(!active) return;
+for (let attempt = 0; attempt < attempts; attempt++) {
+if (!active) return;
 
-if(!error&&data===true) {
-setIsPlus(true);
+if (attempt > 0) {
+await new Promise(resolve => setTimeout(resolve, 2000));
+}
+
+const { data, error } = await supabase.rpc('get_my_is_plus');
+
+if (!active) return;
+
+if (!error) {
+setIsPlus(data === true);
+
+if (checkoutStatus === 'success' && data === true) {
 notify('Welcome to FoodieFind+!');
 break;
 }
+
+if (checkoutStatus !== 'success' || data === true) {
+break;
+}
+} else {
+console.error('Unable to refresh Plus status:', error);
+}
 }
 
-if(active) {
-const url=new URL(window.location.href);
+if (active && checkoutStatus) {
+const url = new URL(window.location.href);
 url.searchParams.delete('subscription');
+
 window.history.replaceState(
 {},
 document.title,
-url.pathname+url.search+url.hash
+url.pathname + url.search + url.hash
 );
 }
 }
 
 verifySubscription();
 
-return ()=>{active=false;};
-},[session?.user?.id]);
+return () => {
+active = false;
+};
+}, [session?.user?.id]);
+
 
 // Load cloud saves and migrate old local saves.
 useEffect(()=>{
