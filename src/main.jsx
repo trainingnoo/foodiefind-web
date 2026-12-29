@@ -1308,9 +1308,36 @@ disabled={portalBusy}
 </button>
 )}
 
-{tab==='Profile'&&<>
+{tab==='Profile'&&!session?.user&&<>
+{header('Welcome to FoodieFind','Sign in to access your profile.')}
+<div className="plus-card">
+<h2>Your food journey starts here.</h2>
+<p>Create an account to save restaurants and sync your favourites.</p>
+<button
+className="primary full"
+onClick={()=>{
+setAuthMode('signup');
+setShowAuth(true);
+}}
+>
+Create account
+</button>
+<button
+className="text-button"
+onClick={()=>{
+setAuthMode('login');
+setShowAuth(true);
+}}
+>
+Already have an account? Log in
+</button>
+</div>
+</>}
+
+{tab==='Profile'&&session?.user&&<>
 {header('Your profile','Your FoodieFind activity.')}
 <div className="profile-card">
+
 <div className="avatar"><UserRound/></div>
 <h2>{session.user.email}</h2>
 <p>Your FoodieFind account.</p>
