@@ -771,15 +771,39 @@ const swipe=async direction=>{
 if(!current) return;
 
 if (!session?.user) {
+// Guests must create an account to Like.
 if (direction > 0) {
 setAuthMode('signup');
 setShowAuth(true);
 return;
 }
 
+// Check the guest's daily Skip allowance.
+const { data, error } = await supabase.functions.invoke(
+'guest-swipe-limit',
+{ body: {} }
+);
+
+if (error || !data?.allowed) {
+let message = data?.error ||
+'Unable to verify your daily skip allowance. Please try again.';
+
+if (error?.context) {
+try {
+const details = await error.context.json();
+message = details.error || message;
+} catch {}
+}
+
+notify(message);
+return;
+}
+
+// Only advance after the server approves the Skip.
 setIndex(i => i + 1);
 return;
 }
+
 
 let usage;
 
