@@ -235,8 +235,8 @@ return (
 
 /* AUTHENTICATION */
 
-function AuthScreen({recovery=false}) {
-const [mode,setMode]=useState(recovery?'recovery':'login');
+function AuthScreen({recovery=false, initialMode='login', onClose}) {
+const [mode,setMode]=useState(recovery?'recovery':initialMode);
 const [email,setEmail]=useState('');
 const [password,setPassword]=useState('');
 const [newPassword,setNewPassword]=useState('');
@@ -300,6 +300,11 @@ recovery:'Choose a new password'
 return (
 <div className="app-shell" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:'24px'}}>
 <section className="plus-card" style={{width:'100%',maxWidth:'430px'}}>
+{onClose && (
+<button type="button" className="text-button" onClick={onClose}>
+<ArrowLeft size={16}/> Back to Discover
+</button>
+)}
 <div className="brand" style={{marginBottom:'28px'}}>FOODIE<span>FIND</span></div>
 <h2>{title}</h2>
 <p>Discover your next favourite restaurant.</p>
@@ -351,6 +356,8 @@ const [session,setSession]=useState(null);
 const [isPlus,setIsPlus]=useState(false);
 const [authLoading,setAuthLoading]=useState(true);
 const [passwordRecovery,setPasswordRecovery]=useState(window.location.hash.includes('type=recovery'));
+const [showAuth,setShowAuth]=useState(false);
+const [authMode,setAuthMode]=useState('signup');
 
 const [tab,setTab]=useState('Discover');
 const [index,setIndex]=useState(0);
@@ -710,9 +717,11 @@ const toggleSave=async restaurant=>{
 if(!restaurant) return;
 
 if(!session?.user) {
-notify('Please log in to save restaurants.');
+setAuthMode('signup');
+setShowAuth(true);
 return;
 }
+
 
 const restaurantId=String(restaurant.id);
 const alreadySaved=saved.some(id=>String(id)===restaurantId);
@@ -761,7 +770,19 @@ notify(error.message||'Unable to update saved restaurants.');
 const swipe=async direction=>{
 if(!current) return;
 
+if (!session?.user) {
+if (direction > 0) {
+setAuthMode('signup');
+setShowAuth(true);
+return;
+}
+
+setIndex(i => i + 1);
+return;
+}
+
 let usage;
+
 
 try {
 const {data,error}=await supabase.rpc('consume_daily_usage',{p_action:'swipe'});
@@ -1023,9 +1044,20 @@ Loading FoodieFind...
 );
 }
 
-if(!session||passwordRecovery) {
-return <AuthScreen key={passwordRecovery?'recovery':'auth'} recovery={passwordRecovery}/>;
+if (passwordRecovery) {
+return <AuthScreen key="recovery" recovery={true} />;
 }
+
+if (showAuth && !session) {
+return (
+<AuthScreen
+key={authMode}
+initialMode={authMode}
+onClose={() => setShowAuth(false)}
+/>
+);
+}
+
 
 return (
 <div className="app-shell">
@@ -1035,7 +1067,19 @@ return (
 {[
 ['Discover',Compass],['Explore',Map],['Saved',Bookmark],['FoodieFind+',Crown]
 ].map(([name,Icon])=>(
-<button className={tab===name?'active':''} onClick={()=>setTab(name)} key={name}>
+<button
+className={tab===name?'active':''}
+onClick={()=>{
+if ((name==='Saved'||name==='FoodieFind+') && !session?.user) {
+setAuthMode('signup');
+setShowAuth(true);
+return;
+}
+setTab(name);
+}}
+key={name}
+>
+
 <Icon size={17}/>{name}
 </button>
 ))}
@@ -1577,7 +1621,18 @@ Last updated: 23 December 2026. Check the actual Stripe trial, renewal and cance
 ['Discover',Compass],['Explore',Map],['Saved',Bookmark],
 ['FoodieFind+',Crown],['Profile',UserRound]
 ].map(([name,Icon])=>(
-<button className={tab===name?'active':''} key={name} onClick={()=>setTab(name)}>
+<button
+className={tab===name?'active':''}
+key={name}
+onClick={()=>{
+if ((name==='Saved'||name==='FoodieFind+') && !session?.user) {
+setAuthMode('signup');
+setShowAuth(true);
+return;
+}
+setTab(name);
+}}
+>
 <Icon size={19}/>
 <span>{name==='FoodieFind+'?'Plus':name}</span>
 </button>
