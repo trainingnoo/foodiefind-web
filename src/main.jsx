@@ -1167,6 +1167,40 @@ Log in
 </div>
 )}
 <div className="searchline">
+    {session?.user && !isPlus && (
+<div style={{
+background: 'linear-gradient(135deg, #302414, #171717)',
+border: '1px solid #80652f',
+borderRadius: '14px',
+padding: '18px',
+margin: '16px 0',
+color: '#fff'
+}}>
+<h3 style={{ margin: '0 0 8px', fontSize: '18px' }}>
+<Crown size={18} style={{ display: 'inline', marginRight: '7px' }} />
+Unlock FoodieFind+
+</h3>
+
+<p style={{
+margin: '0 0 14px',
+color: '#ccc',
+fontSize: '14px',
+lineHeight: '1.5'
+}}>
+Enjoy unlimited restaurant searches, swipes and saved favourites.
+</p>
+
+<button
+type="button"
+className="primary"
+onClick={() => {
+setTab('FoodieFind+');
+}}
+>
+Explore FoodieFind+ →
+</button>
+</div>
+)}
 <div className="searchbox">
 <Search size={18}/>
 <input placeholder="Search food, places, cuisine…" value={query} onChange={e=>setQuery(e.target.value)}/>
