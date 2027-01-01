@@ -1166,7 +1166,6 @@ Log in
 </p>
 </div>
 )}
-<div className="searchline">
     {session?.user && !isPlus && (
 <div style={{
 background: 'linear-gradient(135deg, #302414, #171717)',
@@ -1201,6 +1200,7 @@ Explore FoodieFind+ →
 </button>
 </div>
 )}
+<div className="searchline">
 <div className="searchbox">
 <Search size={18}/>
 <input placeholder="Search food, places, cuisine…" value={query} onChange={e=>setQuery(e.target.value)}/>
