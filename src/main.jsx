@@ -1206,9 +1206,6 @@ Explore FoodieFind+ →
 <input placeholder="Search food, places, cuisine…" value={query} onChange={e=>setQuery(e.target.value)}/>
 {query&&<button onClick={()=>setQuery('')}>×</button>}
 </div>
-<button className="filter-button" onClick={()=>setFilters(!filters)}>
-<SlidersHorizontal size={19}/>
-</button>
 </div>
 
 <div className="location-tools">
