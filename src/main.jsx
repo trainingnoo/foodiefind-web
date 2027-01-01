@@ -1117,6 +1117,55 @@ key={name}
 
 {tab==='Discover'&&<>
 {header('Discover','Find somewhere worth going.')}
+{!session?.user && (
+<div style={{
+background: 'linear-gradient(135deg, #252525, #171717)',
+border: '1px solid #444',
+borderRadius: '14px',
+padding: '18px',
+margin: '16px 0',
+color: '#fff'
+}}>
+<h3 style={{ margin: '0 0 8px', fontSize: '18px' }}>
+Your next favourite meal starts here.
+</h3>
+
+<p style={{
+margin: '0 0 14px',
+color: '#bbb',
+fontSize: '14px',
+lineHeight: '1.5'
+}}>
+Create your free account to save restaurants you love
+and build your personal food list.
+</p>
+
+<button
+type="button"
+className="primary"
+onClick={() => {
+setAuthMode('signup');
+setShowAuth(true);
+}}
+>
+Create Your Free Account →
+</button>
+
+<p style={{ margin: '12px 0 0', fontSize: '13px', color: '#aaa' }}>
+Already have an account?{' '}
+<button
+type="button"
+className="text-button"
+onClick={() => {
+setAuthMode('login');
+setShowAuth(true);
+}}
+>
+Log in
+</button>
+</p>
+</div>
+)}
 <div className="searchline">
 <div className="searchbox">
 <Search size={18}/>
